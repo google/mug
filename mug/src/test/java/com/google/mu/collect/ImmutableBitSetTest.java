@@ -164,10 +164,6 @@ public final class ImmutableBitSetTest {
         .inOrder();
   }
 
-  @Test public void builder_setRange_fullSingleWord_sizeIs64() {
-    assertThat(ImmutableBitSet.builder().set(0, 64).build().size()).isEqualTo(64);
-  }
-
   @Test public void builder_setRange_fullSingleWord_allBitsBelow64() {
     assertThat(ImmutableBitSet.builder().set(0, 64).build().stream())
         .containsExactlyElementsIn(IntStream.range(0, 64).boxed().collect(toList()))
@@ -257,12 +253,8 @@ public final class ImmutableBitSetTest {
     assertThat(set.stream()).containsExactly(1);
   }
 
-  @Test public void builder_clearBitBeyondHighest_sizeUnchanged() {
-    assertThat(builderOf(1).clear(Integer.MAX_VALUE).build().size()).isEqualTo(64);
-  }
-
-  @Test public void builder_clearHighBit_sizeShrinks() {
-    assertThat(builderOf(1, 200).clear(200).build().size()).isEqualTo(64);
+  @Test public void builder_clearHighBit_retainsLowBit() {
+    assertThat(builderOf(1, 200).clear(200).build().stream()).containsExactly(1);
   }
 
   @Test public void builder_clearLastBit_returnsEmpty() {
@@ -307,16 +299,13 @@ public final class ImmutableBitSetTest {
         .inOrder();
   }
 
-  @Test public void builder_clearRange_highBits_sizeShrinks() {
-    assertThat(ImmutableBitSet.builder().set(0, 200).clear(64, 200).build().size()).isEqualTo(64);
+  @Test public void builder_clearRange_highBits_retainsLowBits() {
+    assertThat(ImmutableBitSet.builder().set(0, 200).clear(64, 200).build())
+        .isEqualTo(ImmutableBitSet.valueOf(new long[] {-1L}));
   }
 
   @Test public void builder_clearRange_toIntegerMaxValue_clearsHighBits() {
     assertThat(builderOf(1, 200).clear(64, Integer.MAX_VALUE).build().stream()).containsExactly(1);
-  }
-
-  @Test public void builder_clearRange_toIntegerMaxValue_sizeShrinks() {
-    assertThat(builderOf(1, 200).clear(64, Integer.MAX_VALUE).build().size()).isEqualTo(64);
   }
 
   @Test public void builder_clearRange_allBits_returnsEmpty() {
@@ -426,13 +415,14 @@ public final class ImmutableBitSetTest {
     assertThat(indicesBelow(1100, set::get)).containsExactly(1000);
   }
 
-  @Test public void builderWithExpectedSize_1024_onlyBit3_sizeIs64() {
-    assertThat(ImmutableBitSet.builderWithExpectedSize(1024).set(3).build().size()).isEqualTo(64);
+  @Test public void builderWithExpectedSize_1024_onlyBit3_buildsBit3() {
+    assertThat(ImmutableBitSet.builderWithExpectedSize(1024).set(3).build().stream())
+        .containsExactly(3);
   }
 
-  @Test public void builderWithExpectedSize_1024_onlyBit100_sizeIs128() {
-    assertThat(ImmutableBitSet.builderWithExpectedSize(1024).set(100).build().size())
-        .isEqualTo(128);
+  @Test public void builderWithExpectedSize_1024_onlyBit100_buildsBit100() {
+    assertThat(ImmutableBitSet.builderWithExpectedSize(1024).set(100).build().stream())
+        .containsExactly(100);
   }
 
   @Test public void builderAnd_multiWordSet() {
@@ -456,10 +446,6 @@ public final class ImmutableBitSetTest {
   @Test public void builderAnd_nullImmutableBitSet_throws() {
     ImmutableBitSet.Builder builder = builderOf(1, 3, 64, 100, 200);
     assertThrows(NullPointerException.class, () -> builder.and((ImmutableBitSet) null));
-  }
-
-  @Test public void builderAnd_clearsHighBits_sizeShrinks() {
-    assertThat(builderOf(1, 200).and(bitSetOf(1)).build().size()).isEqualTo(64);
   }
 
   @Test public void builderAnd_afterBuild_builtSetUnchanged() {
@@ -534,8 +520,8 @@ public final class ImmutableBitSetTest {
     assertThrows(NullPointerException.class, () -> builder.xor((ImmutableBitSet) null));
   }
 
-  @Test public void builderXor_clearsHighBits_sizeShrinks() {
-    assertThat(builderOf(1, 200).xor(bitSetOf(200)).build().size()).isEqualTo(64);
+  @Test public void builderXor_clearsHighBits_retainsLowBits() {
+    assertThat(builderOf(1, 200).xor(bitSetOf(200)).build().stream()).containsExactly(1);
   }
 
   @Test public void builderXor_afterBuild_builtSetUnchanged() {
@@ -574,8 +560,8 @@ public final class ImmutableBitSetTest {
     assertThrows(NullPointerException.class, () -> builder.andNot((ImmutableBitSet) null));
   }
 
-  @Test public void builderAndNot_clearsHighBits_sizeShrinks() {
-    assertThat(builderOf(1, 200).andNot(bitSetOf(200)).build().size()).isEqualTo(64);
+  @Test public void builderAndNot_clearsHighBits_retainsLowBits() {
+    assertThat(builderOf(1, 200).andNot(bitSetOf(200)).build().stream()).containsExactly(1);
   }
 
   @Test public void builderAndNot_afterBuild_builtSetUnchanged() {
@@ -659,10 +645,6 @@ public final class ImmutableBitSetTest {
     assertThat(ImmutableBitSet.EMPTY.cardinality()).isEqualTo(0);
   }
 
-  @Test public void empty_size_is64() {
-    assertThat(ImmutableBitSet.EMPTY.size()).isEqualTo(64);
-  }
-
   @Test public void empty_length_isZero() {
     assertThat(ImmutableBitSet.EMPTY.length()).isEqualTo(0);
   }
@@ -683,6 +665,10 @@ public final class ImmutableBitSetTest {
 
   @Test public void empty_toLongArray_isEmpty() {
     assertThat(ImmutableBitSet.EMPTY.toLongArray()).isEmpty();
+  }
+
+  @Test public void empty_toByteArray_isEmpty() {
+    assertThat(ImmutableBitSet.EMPTY.toByteArray()).isEmpty();
   }
 
   @Test public void empty_toString() {
@@ -737,8 +723,8 @@ public final class ImmutableBitSetTest {
     assertThat(ImmutableBitSet.valueOf(new long[] {0L}).stream()).isEmpty();
   }
 
-  @Test public void valueOf_nullArray_throws() {
-    assertThrows(NullPointerException.class, () -> ImmutableBitSet.valueOf(null));
+  @Test public void valueOf_nullLongArray_throws() {
+    assertThrows(NullPointerException.class, () -> ImmutableBitSet.valueOf((long[]) null));
   }
 
   @Test public void valueOf_bit0() {
@@ -753,10 +739,6 @@ public final class ImmutableBitSetTest {
     assertThat(ImmutableBitSet.valueOf(new long[] {-1L}).stream())
         .containsExactlyElementsIn(IntStream.range(0, 64).boxed().collect(toList()))
         .inOrder();
-  }
-
-  @Test public void valueOf_oneWord_sizeIs64() {
-    assertThat(ImmutableBitSet.valueOf(new long[] {1L}).size()).isEqualTo(64);
   }
 
   @Test public void valueOf_matchesBitSetValueOf_randomWord() {
@@ -784,17 +766,12 @@ public final class ImmutableBitSetTest {
         .inOrder();
   }
 
-  @Test public void valueOf_fourWords_sizeIs256() {
-    assertThat(ImmutableBitSet.valueOf(new long[] {1L, 0L, 0L, Long.MIN_VALUE}).size())
-        .isEqualTo(256);
-  }
-
   @Test public void valueOf_leadingZeroWords() {
     assertThat(ImmutableBitSet.valueOf(new long[] {0L, 0L, 1L}).stream()).containsExactly(128);
   }
 
-  @Test public void valueOf_trailingZeroWords_sizeIs64() {
-    assertThat(ImmutableBitSet.valueOf(new long[] {1L, 0L, 0L}).size()).isEqualTo(64);
+  @Test public void valueOf_trailingZeroWords() {
+    assertThat(ImmutableBitSet.valueOf(new long[] {1L, 0L, 0L}).stream()).containsExactly(0);
   }
 
   @Test public void valueOf_arrayModifiedAfterwards_setUnchanged() {
@@ -811,15 +788,6 @@ public final class ImmutableBitSetTest {
         .inOrder();
   }
 
-  @Test public void valueOf_bitIndexExceedsIntegerMaxValue_throws() {
-    assumeTrue(Runtime.getRuntime().maxMemory() >= 1024L * 1024 * 1024);
-    long[] words = new long[Integer.MAX_VALUE / 64 + 2];
-    words[Integer.MAX_VALUE / 64 + 1] = 1L;
-    IllegalArgumentException thrown =
-        assertThrows(IllegalArgumentException.class, () -> ImmutableBitSet.valueOf(words));
-    assertThat(thrown).hasMessageThat().contains("Integer.MAX_VALUE");
-  }
-
   @Test public void valueOf_trailingZeroWordPastIntegerMaxValue_succeeds() {
     assumeTrue(Runtime.getRuntime().maxMemory() >= 1024L * 1024 * 1024);
     long[] words = new long[Integer.MAX_VALUE / 64 + 2];
@@ -832,6 +800,107 @@ public final class ImmutableBitSetTest {
     long[] words = new long[Integer.MAX_VALUE / 64 + 1];
     words[Integer.MAX_VALUE / 64] = Long.MIN_VALUE;
     assertThat(ImmutableBitSet.valueOf(words).stream()).containsExactly(Integer.MAX_VALUE);
+  }
+
+  @Test public void valueOfBytes_emptyArray_returnsEmpty() {
+    assertThat(ImmutableBitSet.valueOf(new byte[0])).isSameInstanceAs(ImmutableBitSet.EMPTY);
+  }
+
+  @Test public void valueOfBytes_singleZeroByte_returnsEmpty() {
+    assertThat(ImmutableBitSet.valueOf(new byte[] {0})).isSameInstanceAs(ImmutableBitSet.EMPTY);
+  }
+
+  @Test public void valueOfBytes_allZeroBytes_returnsEmpty() {
+    assertThat(ImmutableBitSet.valueOf(new byte[] {0, 0, 0, 0, 0, 0, 0, 0, 0}))
+        .isSameInstanceAs(ImmutableBitSet.EMPTY);
+  }
+
+  @Test public void valueOfBytes_nullArray_throws() {
+    assertThrows(NullPointerException.class, () -> ImmutableBitSet.valueOf((byte[]) null));
+  }
+
+  @Test public void valueOfBytes_bit0() {
+    assertThat(ImmutableBitSet.valueOf(new byte[] {1}).stream()).containsExactly(0);
+  }
+
+  @Test public void valueOfBytes_bit7_signedNegativeByte() {
+    assertThat(ImmutableBitSet.valueOf(new byte[] {(byte) 0x80}).stream()).containsExactly(7);
+  }
+
+  @Test public void valueOfBytes_bit8() {
+    assertThat(ImmutableBitSet.valueOf(new byte[] {0, 1}).stream()).containsExactly(8);
+  }
+
+  @Test public void valueOfBytes_bit63() {
+    assertThat(ImmutableBitSet.valueOf(new byte[] {0, 0, 0, 0, 0, 0, 0, (byte) 0x80}).stream())
+        .containsExactly(63);
+  }
+
+  @Test public void valueOfBytes_eightMinusOneBytes_allBitsBelow64() {
+    assertThat(ImmutableBitSet.valueOf(new byte[] {-1, -1, -1, -1, -1, -1, -1, -1}).stream())
+        .containsExactlyElementsIn(IntStream.range(0, 64).boxed().collect(toList()))
+        .inOrder();
+  }
+
+  @Test public void valueOfBytes_nineBytes_bit64() {
+    assertThat(ImmutableBitSet.valueOf(new byte[] {0, 0, 0, 0, 0, 0, 0, 0, 1}).stream())
+        .containsExactly(64);
+  }
+
+  @Test public void valueOfBytes_multipleBytes() {
+    assertThat(
+            ImmutableBitSet.valueOf(new byte[] {1, 0, 0, 0, 0, 0, 0, 0, 1, (byte) 0x80}).stream())
+        .containsExactly(0, 64, 79)
+        .inOrder();
+  }
+
+  @Test public void valueOfBytes_trailingZeroBytes_beyondEightBytes() {
+    assertThat(ImmutableBitSet.valueOf(new byte[] {1, 0, 0, 0, 0, 0, 0, 0, 0, 0}).stream())
+        .containsExactly(0);
+  }
+
+  @Test public void valueOfBytes_arrayModifiedAfterwards_singleWordUnchanged() {
+    byte[] bytes = {1, 2};
+    ImmutableBitSet set = ImmutableBitSet.valueOf(bytes);
+    bytes[0] = 0;
+    assertThat(set.stream()).containsExactly(0, 9).inOrder();
+  }
+
+  @Test public void valueOfBytes_arrayModifiedAfterwards_multiWordUnchanged() {
+    byte[] bytes = {1, 0, 0, 0, 0, 0, 0, 0, 1};
+    ImmutableBitSet set = ImmutableBitSet.valueOf(bytes);
+    bytes[0] = 0;
+    assertThat(set.stream()).containsExactly(0, 64).inOrder();
+  }
+
+  @Test public void valueOfBytes_matchesBitSetValueOf_randomSingleWordBytes() {
+    byte[] bytes = new byte[7];
+    new Random(42).nextBytes(bytes);
+    assertThat(ImmutableBitSet.valueOf(bytes).stream())
+        .containsExactlyElementsIn(BitSet.valueOf(bytes).stream().boxed().collect(toList()))
+        .inOrder();
+  }
+
+  @Test public void valueOfBytes_matchesBitSetValueOf_randomMultiWordBytes() {
+    byte[] bytes = new byte[25];
+    new Random(42).nextBytes(bytes);
+    assertThat(ImmutableBitSet.valueOf(bytes).stream())
+        .containsExactlyElementsIn(BitSet.valueOf(bytes).stream().boxed().collect(toList()))
+        .inOrder();
+  }
+
+  @Test public void valueOfBytes_trailingZeroBytePastIntegerMaxValue_succeeds() {
+    assumeTrue(Runtime.getRuntime().maxMemory() >= 1024L * 1024 * 1024);
+    byte[] bytes = new byte[Integer.MAX_VALUE / 8 + 2];
+    bytes[0] = 1;
+    assertThat(ImmutableBitSet.valueOf(bytes).stream()).containsExactly(0);
+  }
+
+  @Test public void valueOfBytes_bitIntegerMaxValue_isSet() {
+    assumeTrue(Runtime.getRuntime().maxMemory() >= 1024L * 1024 * 1024);
+    byte[] bytes = new byte[Integer.MAX_VALUE / 8 + 1];
+    bytes[Integer.MAX_VALUE / 8] = (byte) 0x80;
+    assertThat(ImmutableBitSet.valueOf(bytes).stream()).containsExactly(Integer.MAX_VALUE);
   }
 
   @Test public void toImmutableBitSet_collectsIndices() {
@@ -925,10 +994,10 @@ public final class ImmutableBitSetTest {
     assertThat(Stream.<ImmutableBitSet>empty().collect(ImmutableBitSet.xor()).stream()).isEmpty();
   }
 
-  @Test public void xor_clearsHighBits_sizeShrinks() {
+  @Test public void xor_clearsHighBits_retainsLowBits() {
     ImmutableBitSet result =
         Stream.of(bitSetOf(1, 200), bitSetOf(200)).collect(ImmutableBitSet.xor());
-    assertThat(result.size()).isEqualTo(64);
+    assertThat(result.stream()).containsExactly(1);
   }
 
   @Test public void xor_combinesPartialResults() {
@@ -1083,30 +1152,6 @@ public final class ImmutableBitSetTest {
   @Test public void cardinality_matchesJavaUtilBitSet_randomBitsBelow5000() {
     int[] indices = randomIndices(500, 5000);
     assertThat(bitSetOf(indices).cardinality()).isEqualTo(javaUtilBitSetOf(indices).cardinality());
-  }
-
-  @Test public void size_emptySet_is64() {
-    assertThat(bitSetOf().size()).isEqualTo(64);
-  }
-
-  @Test public void size_onlyBit63_is64() {
-    assertThat(bitSetOf(63).size()).isEqualTo(64);
-  }
-
-  @Test public void size_onlyBit64_is128() {
-    assertThat(bitSetOf(64).size()).isEqualTo(128);
-  }
-
-  @Test public void size_onlyBit127_is128() {
-    assertThat(bitSetOf(127).size()).isEqualTo(128);
-  }
-
-  @Test public void size_onlyBit130_is192() {
-    assertThat(bitSetOf(130).size()).isEqualTo(192);
-  }
-
-  @Test public void size_onlyBit1000_is1024() {
-    assertThat(bitSetOf(1000).size()).isEqualTo(1024);
   }
 
   @Test public void stream_emptySet_isEmpty() {
@@ -1401,6 +1446,58 @@ public final class ImmutableBitSetTest {
   @Test public void toLongArray_valueOfRoundTrip_equalsOriginal() {
     ImmutableBitSet set = bitSetOf(1, 64, 200);
     assertThat(ImmutableBitSet.valueOf(set.toLongArray())).isEqualTo(set);
+  }
+
+  @Test public void toByteArray_emptySet_isEmpty() {
+    assertThat(bitSetOf().toByteArray()).isEmpty();
+  }
+
+  @Test public void toByteArray_singleByte_bit0() {
+    assertThat(bitSetOf(0).toByteArray()).isEqualTo(new byte[] {1});
+  }
+
+  @Test public void toByteArray_singleByte_bit7() {
+    assertThat(bitSetOf(7).toByteArray()).isEqualTo(new byte[] {(byte) 0x80});
+  }
+
+  @Test public void toByteArray_twoBytes_bit8() {
+    assertThat(bitSetOf(8).toByteArray()).isEqualTo(new byte[] {0, 1});
+  }
+
+  @Test public void toByteArray_eightBytes_bit63() {
+    assertThat(bitSetOf(63).toByteArray()).isEqualTo(new byte[] {0, 0, 0, 0, 0, 0, 0, (byte) 0x80});
+  }
+
+  @Test public void toByteArray_multiWordSet() {
+    assertThat(bitSetOf(0, 64, 79).toByteArray())
+        .isEqualTo(new byte[] {1, 0, 0, 0, 0, 0, 0, 0, 1, (byte) 0x80});
+  }
+
+  @Test public void toByteArray_matchesJavaUtilBitSet_randomBitsBelow64() {
+    int[] indices = randomIndices(40, 64);
+    assertThat(bitSetOf(indices).toByteArray()).isEqualTo(javaUtilBitSetOf(indices).toByteArray());
+  }
+
+  @Test public void toByteArray_matchesJavaUtilBitSet_randomBitsBelow5000() {
+    int[] indices = randomIndices(500, 5000);
+    assertThat(bitSetOf(indices).toByteArray()).isEqualTo(javaUtilBitSetOf(indices).toByteArray());
+  }
+
+  @Test public void toByteArray_arrayModified_setUnchanged() {
+    ImmutableBitSet set = bitSetOf(0, 64);
+    byte[] bytes = set.toByteArray();
+    bytes[0] = 0;
+    assertThat(set.stream()).containsExactly(0, 64).inOrder();
+  }
+
+  @Test public void toByteArray_valueOfRoundTrip_singleWord_equalsOriginal() {
+    ImmutableBitSet set = bitSetOf(0, 7, 15, 63);
+    assertThat(ImmutableBitSet.valueOf(set.toByteArray())).isEqualTo(set);
+  }
+
+  @Test public void toByteArray_valueOfRoundTrip_multiWord_equalsOriginal() {
+    ImmutableBitSet set = bitSetOf(1, 64, 200);
+    assertThat(ImmutableBitSet.valueOf(set.toByteArray())).isEqualTo(set);
   }
 
   private static ImmutableBitSet bitSetOf(int... indices) {
