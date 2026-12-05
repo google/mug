@@ -30,18 +30,21 @@ import java.util.stream.StreamSupport;
  * An immutable set of non-negative bit indices.
  *
  * <p>{@code ImmutableBitSet} is not a subclass of {@link BitSet}, but it emulates the read-only API
- * of {@code BitSet} ({@link #get get()}, {@link #cardinality cardinality()}, {@link #length
- * length()}, {@link #stream stream()}, {@link #toLongArray toLongArray()} etc.), so it can mostly
- * be a drop-in replacement for {@code BitSet} where immutability is desirable. Instances are safe
- * to share between threads. The differences from {@code BitSet}:
+ * of {@code BitSet} ({@link #get(int)}, {@link #cardinality()}, {@link #length()}, {@link
+ * #stream()}, {@link #toLongArray()}, etc.), so it can mostly be a drop-in replacement for {@code
+ * BitSet} where immutability is desirable. Instances are safe to share between threads. Null
+ * arguments and null stream elements are not allowed and throw {@link NullPointerException}.
+ *
+ * <p>The differences from {@code BitSet}:
  *
  * <ul>
  *   <li>There are no mutating methods. Use {@link #builder}, {@link #valueOf(long[])}, {@link
- *       #valueOf(byte[])} or {@link #toImmutableBitSet} to create a set, and {@link #toBuilder} to
+ *       #valueOf(byte[])}, or {@link #toImmutableBitSet} to create a set, and {@link #toBuilder} to
  *       derive a modified copy.
- *   <li>There is no {@link BitSet#nextSetBit(int) BitSet.nextSetBit()}; in place of the legacy
- *       {@code nextSetBit()} loop, use {@link #stream stream()}{@code .forEach(...)}.
- *   <li>{@link #intersects} takes another {@code ImmutableBitSet}.
+ *   <li>There is no {@link BitSet#nextSetBit(int)}; in place of the legacy {@code nextSetBit()}
+ *       loop, use {@link #stream()}{@code .forEach(...)}.
+ *   <li>{@link #intersects(ImmutableBitSet) intersects(ImmutableBitSet)} takes another {@code
+ *       ImmutableBitSet}.
  *   <li>An {@code ImmutableBitSet} is never {@link #equals equal} to a {@code BitSet}.
  * </ul>
  *
@@ -57,8 +60,10 @@ public abstract class ImmutableBitSet {
   }
 
   /**
-   * Returns a new builder with initial space for bits below {@code expectedBits}. Bits at or above
-   * {@code expectedBits} can still be set, and the built set is trimmed to the bits that are set.
+   * Returns a new builder with initial space for bits below {@code expectedBits}, like {@link
+   * BitSet#BitSet(int)}. Note that {@code expectedBits} is a bit-index bound, not the expected
+   * cardinality. Bits at or above {@code expectedBits} can still be set, and the built set is
+   * trimmed to the bits that are set.
    *
    * @throws IllegalArgumentException if {@code expectedBits} is negative
    */
@@ -69,8 +74,9 @@ public abstract class ImmutableBitSet {
 
   /**
    * Returns the set of bits that are set in {@code words}, in the same little-endian layout as
-   * {@link BitSet#valueOf(long[]) BitSet.valueOf(long[])}: bit {@code n} is in the set if {@code
-   * (words[n / 64] & (1L << (n % 64))) != 0}, for all {@code n < 64 * words.length}.
+   * {@link BitSet#valueOf(long[])}: bit {@code n} is in the set if and only if {@code
+   * (words[n / 64] & (1L << (n % 64))) != 0}, for {@code 0 <= n < 64 * words.length}. Subsequent
+   * changes to {@code words} do not affect the returned set.
    */
   public static ImmutableBitSet valueOf(long[] words) {
     return new Builder(BitSet.valueOf(words)).build();
@@ -78,8 +84,9 @@ public abstract class ImmutableBitSet {
 
   /**
    * Returns the set of bits that are set in {@code bytes}, in the same little-endian layout as
-   * {@link BitSet#valueOf(byte[]) BitSet.valueOf(byte[])}: bit {@code n} is in the set if {@code
-   * (bytes[n / 8] & (1 << (n % 8))) != 0}, for all {@code n < 8 * bytes.length}.
+   * {@link BitSet#valueOf(byte[])}: bit {@code n} is in the set if and only if {@code
+   * (bytes[n / 8] & (1 << (n % 8))) != 0}, for {@code 0 <= n < 8 * bytes.length}. Subsequent
+   * changes to {@code bytes} do not affect the returned set.
    */
   public static ImmutableBitSet valueOf(byte[] bytes) {
     return new Builder(BitSet.valueOf(bytes)).build();
@@ -87,8 +94,9 @@ public abstract class ImmutableBitSet {
 
   /**
    * Returns a collector of bit indices, the opposite of {@link #stream}: {@code
-   * set.stream().boxed().collect(toImmutableBitSet())} equals {@code set}. Duplicate indices are
-   * set once, and a negative index throws {@link IndexOutOfBoundsException}.
+   * set.stream().boxed().collect(toImmutableBitSet())} equals {@code set}. Collecting no indices
+   * returns the empty set, duplicate indices are set once, and a negative index throws {@link
+   * IndexOutOfBoundsException}.
    */
   public static Collector<Integer, ?, ImmutableBitSet> toImmutableBitSet() {
     return Collector.of(
@@ -141,10 +149,7 @@ public abstract class ImmutableBitSet {
   /** Returns true if any bit is set in both this set and {@code that}. */
   public abstract boolean intersects(ImmutableBitSet that);
 
-  /**
-   * Returns the indices of the set bits in ascending order, like {@link BitSet#stream()
-   * BitSet.stream()}.
-   */
+  /** Returns the indices of the set bits in ascending order, like {@link BitSet#stream()}. */
   public abstract IntStream stream();
 
   /**
@@ -164,6 +169,7 @@ public abstract class ImmutableBitSet {
   /** Returns true if {@code obj} is an {@code ImmutableBitSet} with the same bits set. */
   @Override public abstract boolean equals(Object obj);
 
+  /** Returns a hash code value consistent with {@link #equals}. */
   @Override public abstract int hashCode();
 
   /**
@@ -179,7 +185,11 @@ public abstract class ImmutableBitSet {
    */
   public abstract Builder toBuilder();
 
-  /** Builder of {@link ImmutableBitSet}. */
+  /**
+   * Builder of {@link ImmutableBitSet}. Unlike {@code ImmutableBitSet}, builders are mutable and
+   * not thread-safe. A builder may be reused after calling {@link #build}; subsequent mutations do
+   * not affect previously built sets.
+   */
   public static final class Builder {
     private final BitSet bits;
 
@@ -301,7 +311,10 @@ public abstract class ImmutableBitSet {
       return bits.isEmpty();
     }
 
-    /** Returns an immutable set of the bits set so far. */
+    /**
+     * Returns an immutable set of the bits set so far. Subsequent changes to this builder do not
+     * affect the returned set.
+     */
     public ImmutableBitSet build() {
       // BitSet.length() overflows to Integer.MIN_VALUE when bit Integer.MAX_VALUE is set.
       int length = overflowSafe(bits.length());

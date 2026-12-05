@@ -319,11 +319,16 @@ public sealed interface RegexPattern {
     Quantifier possessive();
 
     /**
+     * Returns the minimum number of repetitions matched by this quantifier.
+     *
      * @since 10.9
      */
     int min();
 
     /**
+     * Returns the maximum number of repetitions matched by this quantifier, or {@link
+     * Integer#MAX_VALUE} if unbounded.
+     *
      * @since 10.9
      */
     int max();
@@ -464,7 +469,10 @@ public sealed interface RegexPattern {
     }
   }
 
-  /** Regex modifiers that can be enabled or disabled inline. */
+  /**
+   * Regex modifiers corresponding to {@link Pattern} flags (most of which can also be enabled or
+   * disabled inline via {@code (?...)}).
+   */
   enum ModifierFlag {
     /** Enables case-insensitive matching ({@code i}). */
     CASE_INSENSITIVE("i", Pattern.CASE_INSENSITIVE),
@@ -474,8 +482,8 @@ public sealed interface RegexPattern {
      */
     UNIX_LINES("d", Pattern.UNIX_LINES),
     /**
-     * Enables multiline mode ({@code m}), where {@code ^} and {@code $} match at the beginning/end
-     * of line.
+     * Enables multiline mode ({@code m}), where {@code ^} and {@code $} match at the beginning and
+     * end of each line.
      */
     MULTILINE("m", Pattern.MULTILINE),
     /**
@@ -485,11 +493,16 @@ public sealed interface RegexPattern {
     DOTALL("s", Pattern.DOTALL),
     /** Enables Unicode-aware case folding ({@code u}). */
     UNICODE_CASE("u", Pattern.UNICODE_CASE),
-    /** Enables comments and whitespace in pattern ({@code x}). */
+    /** Permits comments and ignores unescaped whitespace in the pattern ({@code x}). */
     COMMENTS("x", Pattern.COMMENTS),
-    /** Enables Unicode character class support ({@code U}). */
+    /**
+     * Enables Unicode character class support ({@code U}); also implies {@link #UNICODE_CASE}.
+     */
     UNICODE_CHARACTER_CLASS("U", Pattern.UNICODE_CHARACTER_CLASS),
-    /** Enables canonical equivalence matching ({@code c}). */
+    /**
+     * Enables canonical equivalence matching ({@code c}, corresponding to {@link Pattern#CANON_EQ};
+     * note that {@link Pattern} itself has no inline flag syntax for {@code CANON_EQ}).
+     */
     CANONICAL_EQUIVALENCE("c", Pattern.CANON_EQ);
 
     private final String shortName;
@@ -978,11 +991,20 @@ public sealed interface RegexPattern {
   }
 
   /**
-   * Parses {@code regex} as {@link Pattern#compile(String, int)} reads it with {@code flags}: the
-   * flags are a leading modifier directive, so {@code of("a b", Pattern.COMMENTS)} equals {@code
-   * of("(?x)a b")}. Under {@link Pattern#LITERAL} the whole {@code regex} is a {@link Literal}, and
-   * only the flags that still apply to it ({@code i}, {@code u} and {@code U}) stay in the
-   * directive.
+   * Parses {@code regex} as {@link Pattern#compile(String, int)} reads it with {@code flags}, using
+   * the same syntactic validation as {@link #of(String)}.
+   *
+   * <p>When {@code flags} is {@code 0}, this is equivalent to {@link #of(String)}. Otherwise, the
+   * enabled flags become a leading {@link ModifierDirective}, so {@code of("a b",
+   * Pattern.COMMENTS)} equals {@code of("(?x)a b")}. Note that {@link Pattern#CANON_EQ} renders as
+   * {@code (?c)}, which {@link Pattern#compile(String)} does not accept as an inline modifier.
+   *
+   * <p>Under {@link Pattern#LITERAL}, {@code regex} is treated as a {@link Literal} rather than
+   * parsed as regex syntax. Only flags that still affect literal matching ({@link
+   * Pattern#CASE_INSENSITIVE}, {@link Pattern#UNICODE_CASE}, and {@link
+   * Pattern#UNICODE_CHARACTER_CLASS}) are kept in a leading {@link ModifierDirective}; if none of
+   * those flags are set, a bare {@link Literal} is returned, and if {@code regex} is empty with one
+   * or more of those flags set, only the {@link ModifierDirective} is returned.
    *
    * @throws Parser.ParseException if the regex pattern is malformed
    * @throws IllegalArgumentException if the regex pattern is invalid, or if {@code flags} has a bit

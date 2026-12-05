@@ -167,7 +167,7 @@ import javax.sql.DataSource;
  *             <path>
  *               <groupId>com.google.mug</groupId>
  *               <artifactId>mug-errorprone</artifactId>
- *               <version>11.3</version>
+ *               <version>11.4</version>
  *             </path>
  *           </annotationProcessorPaths>
  *         </configuration>
