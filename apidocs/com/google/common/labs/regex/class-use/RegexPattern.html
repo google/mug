@@ -293,9 +293,8 @@ loadScripts(document, 'script');</script>
 <div class="col-second even-row-color"><span class="type-name-label">RegexPattern.</span><code><a href="../RegexPattern.html#of(java.lang.String,int)" class="member-name-link">of</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;regex,
  int&nbsp;flags)</code></div>
 <div class="col-last even-row-color">
-<div class="block">Parses <code>regex</code> as <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html#compile(java.lang.String,int)" title="class or interface in java.util.regex" class="external-link"><code>Pattern.compile(String, int)</code></a> reads it with <code>flags</code>: the
- flags are a leading modifier directive, so <code>of("a b", Pattern.COMMENTS)</code> equals <code>
- of("(?x)a b")</code>.</div>
+<div class="block">Parses <code>regex</code> as <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html#compile(java.lang.String,int)" title="class or interface in java.util.regex" class="external-link"><code>Pattern.compile(String, int)</code></a> reads it with <code>flags</code>, using
+ the same syntactic validation as <a href="../RegexPattern.html#of(java.lang.String)"><code>of(String)</code></a>.</div>
 </div>
 <div class="col-first odd-row-color"><code>default <a href="../RegexPattern.html" title="interface in com.google.common.labs.regex">RegexPattern</a></code></div>
 <div class="col-second odd-row-color"><span class="type-name-label">RegexPattern.</span><code><a href="../RegexPattern.html#precededBy(com.google.common.labs.regex.RegexPattern)" class="member-name-link">precededBy</a><wbr>(<a href="../RegexPattern.html" title="interface in com.google.common.labs.regex">RegexPattern</a>&nbsp;prefix)</code></div>

@@ -75,17 +75,18 @@ loadScripts(document, 'script');</script>
 <li><a href="#builder()" tabindex="0">builder()</a></li>
 <li><a href="#builderWithExpectedSize(int)" tabindex="0">builderWithExpectedSize(int)</a></li>
 <li><a href="#valueOf(long%5B%5D)" tabindex="0">valueOf(long[])</a></li>
+<li><a href="#valueOf(byte%5B%5D)" tabindex="0">valueOf(byte[])</a></li>
 <li><a href="#toImmutableBitSet()" tabindex="0">toImmutableBitSet()</a></li>
 <li><a href="#or()" tabindex="0">or()</a></li>
 <li><a href="#xor()" tabindex="0">xor()</a></li>
 <li><a href="#get(int)" tabindex="0">get(int)</a></li>
 <li><a href="#cardinality()" tabindex="0">cardinality()</a></li>
-<li><a href="#size()" tabindex="0">size()</a></li>
 <li><a href="#isEmpty()" tabindex="0">isEmpty()</a></li>
 <li><a href="#length()" tabindex="0">length()</a></li>
 <li><a href="#intersects(com.google.mu.collect.ImmutableBitSet)" tabindex="0">intersects(ImmutableBitSet)</a></li>
 <li><a href="#stream()" tabindex="0">stream()</a></li>
 <li><a href="#toLongArray()" tabindex="0">toLongArray()</a></li>
+<li><a href="#toByteArray()" tabindex="0">toByteArray()</a></li>
 <li><a href="#equals(java.lang.Object)" tabindex="0">equals(Object)</a></li>
 <li><a href="#hashCode()" tabindex="0">hashCode()</a></li>
 <li><a href="#toString()" tabindex="0">toString()</a></li>
@@ -110,15 +111,19 @@ loadScripts(document, 'script');</script>
 <div class="block">An immutable set of non-negative bit indices.
 
  <p><code>ImmutableBitSet</code> is not a subclass of <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html" title="class or interface in java.util" class="external-link"><code>BitSet</code></a>, but it emulates the read-only API
- of <code>BitSet</code> (<a href="#get(int)"><code>get()</code></a>, <a href="#cardinality()"><code>cardinality()</code></a>, <a href="#length()"><code>length()</code></a>, <a href="#stream()"><code>stream()</code></a>, <a href="#toLongArray()"><code>toLongArray()</code></a> etc.), so it can mostly
- be a drop-in replacement for <code>BitSet</code> where immutability is desirable. Instances are safe
- to share between threads. The differences from <code>BitSet</code>:
+ of <code>BitSet</code> (<a href="#get(int)"><code>get(int)</code></a>, <a href="#cardinality()"><code>cardinality()</code></a>, <a href="#length()"><code>length()</code></a>, <a href="#stream()"><code>stream()</code></a>, <a href="#toLongArray()"><code>toLongArray()</code></a>, etc.), so it can mostly be a drop-in replacement for <code>
+ BitSet</code> where immutability is desirable. Instances are safe to share between threads. Null
+ arguments and null stream elements are not allowed and throw <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/NullPointerException.html" title="class or interface in java.lang" class="external-link"><code>NullPointerException</code></a>.
+
+ <p>The differences from <code>BitSet</code>:
 
  <ul>
-   <li>There are no mutating methods. Use <a href="#builder()"><code>builder()</code></a>, <a href="#valueOf(long%5B%5D)"><code>valueOf(long[])</code></a> or <a href="#toImmutableBitSet()"><code>toImmutableBitSet()</code></a> to create a set, and <a href="#toBuilder()"><code>toBuilder()</code></a> to derive a modified copy.
-   <li>There is no <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#nextSetBit(int)" title="class or interface in java.util" class="external-link"><code>BitSet.nextSetBit()</code></a>; in place of the legacy
-       <code>nextSetBit()</code> loop, use <a href="#stream()"><code>stream()</code></a><code>.forEach(...)</code>.
-   <li><a href="#intersects(com.google.mu.collect.ImmutableBitSet)"><code>intersects(com.google.mu.collect.ImmutableBitSet)</code></a> takes another <code>ImmutableBitSet</code>.
+   <li>There are no mutating methods. Use <a href="#builder()"><code>builder()</code></a>, <a href="#valueOf(long%5B%5D)"><code>valueOf(long[])</code></a>, <a href="#valueOf(byte%5B%5D)"><code>valueOf(byte[])</code></a>, or <a href="#toImmutableBitSet()"><code>toImmutableBitSet()</code></a> to create a set, and <a href="#toBuilder()"><code>toBuilder()</code></a> to
+       derive a modified copy.
+   <li>There is no <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#nextSetBit(int)" title="class or interface in java.util" class="external-link"><code>BitSet.nextSetBit(int)</code></a>; in place of the legacy <code>nextSetBit()</code>
+       loop, use <a href="#stream()"><code>stream()</code></a><code>.forEach(...)</code>.
+   <li><a href="#intersects(com.google.mu.collect.ImmutableBitSet)"><code>intersects(ImmutableBitSet)</code></a> takes another <code>
+       ImmutableBitSet</code>.
    <li>An <code>ImmutableBitSet</code> is never <a href="#equals(java.lang.Object)"><code>equal</code></a> to a <code>BitSet</code>.
  </ul></div>
 <dl class="notes">
@@ -182,12 +187,12 @@ loadScripts(document, 'script');</script>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static <a href="ImmutableBitSet.Builder.html" title="class in com.google.mu.collect">ImmutableBitSet.Builder</a></code></div>
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#builderWithExpectedSize(int)" class="member-name-link">builderWithExpectedSize</a><wbr>(int&nbsp;expectedBits)</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
-<div class="block">Returns a new builder with room for the bits below <code>expectedBits</code>, the expected <a href="#size()"><code>size()</code></a> of the built set.</div>
+<div class="block">Returns a new builder with initial space for bits below <code>expectedBits</code>, like <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#%3Cinit%3E(int)" title="class or interface in java.util" class="external-link"><code>BitSet(int)</code></a>.</div>
 </div>
 <div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code>abstract int</code></div>
 <div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code><a href="#cardinality()" class="member-name-link">cardinality</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3">
-<div class="block">Returns the number of set bits.</div>
+<div class="block">Returns the number of set bits, like <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#cardinality()" title="class or interface in java.util" class="external-link"><code>BitSet.cardinality()</code></a>.</div>
 </div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code>abstract boolean</code></div>
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code><a href="#equals(java.lang.Object)" class="member-name-link">equals</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a>&nbsp;obj)</code></div>
@@ -201,7 +206,9 @@ loadScripts(document, 'script');</script>
 </div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code>abstract int</code></div>
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code><a href="#hashCode()" class="member-name-link">hashCode</a>()</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3">&nbsp;</div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3">
+<div class="block">Returns a hash code value consistent with <a href="#equals(java.lang.Object)"><code>equals(java.lang.Object)</code></a>.</div>
+</div>
 <div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code>abstract boolean</code></div>
 <div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code><a href="#intersects(com.google.mu.collect.ImmutableBitSet)" class="member-name-link">intersects</a><wbr>(<a href="ImmutableBitSet.html" title="class in com.google.mu.collect">ImmutableBitSet</a>&nbsp;that)</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3">
@@ -223,22 +230,20 @@ loadScripts(document, 'script');</script>
 <div class="block">Returns a collector of the union of the input sets: a bit is in the result if it's set in any
  input set.</div>
 </div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code>abstract int</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code><a href="#size()" class="member-name-link">size</a>()</code></div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code>abstract <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/stream/IntStream.html" title="class or interface in java.util.stream" class="external-link">IntStream</a></code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code><a href="#stream()" class="member-name-link">stream</a>()</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3">
-<div class="block">Like <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#size()" title="class or interface in java.util" class="external-link"><code>BitSet.size()</code></a>, returns the number of bits of space used: 64 if every
- set bit is below 64 (including the empty set), otherwise 64 times the number of 64-bit words up
- to and including the one holding the highest set bit.</div>
-</div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code>abstract <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/stream/IntStream.html" title="class or interface in java.util.stream" class="external-link">IntStream</a></code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code><a href="#stream()" class="member-name-link">stream</a>()</code></div>
-<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3">
 <div class="block">Returns the indices of the set bits in ascending order, like <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#stream()" title="class or interface in java.util" class="external-link"><code>BitSet.stream()</code></a>.</div>
 </div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code>abstract <a href="ImmutableBitSet.Builder.html" title="class in com.google.mu.collect">ImmutableBitSet.Builder</a></code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code><a href="#toBuilder()" class="member-name-link">toBuilder</a>()</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3">
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code>abstract <a href="ImmutableBitSet.Builder.html" title="class in com.google.mu.collect">ImmutableBitSet.Builder</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3"><code><a href="#toBuilder()" class="member-name-link">toBuilder</a>()</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab3">
 <div class="block">Returns a new builder with the bits of this set.</div>
+</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>final byte[]</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#toByteArray()" class="member-name-link">toByteArray</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">Returns the set bits as a new array of bytes, in the little-endian layout of <a href="#valueOf(byte%5B%5D)"><code>valueOf(byte[])</code></a> and without trailing zero bytes, like <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#toByteArray()" title="class or interface in java.util" class="external-link"><code>BitSet.toByteArray()</code></a>.</div>
 </div>
 <div class="col-first odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/stream/Collector.html" title="class or interface in java.util.stream" class="external-link">Collector</a><wbr>&lt;<a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>, ?, <a href="ImmutableBitSet.html" title="class in com.google.mu.collect">ImmutableBitSet</a>&gt;</code></div>
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#toImmutableBitSet()" class="member-name-link">toImmutableBitSet</a>()</code></div>
@@ -258,15 +263,22 @@ loadScripts(document, 'script');</script>
  <code>{1, 3, 100}</code>.</div>
 </div>
 <div class="col-first even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static <a href="ImmutableBitSet.html" title="class in com.google.mu.collect">ImmutableBitSet</a></code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#valueOf(long%5B%5D)" class="member-name-link">valueOf</a><wbr>(long[]&nbsp;words)</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#valueOf(byte%5B%5D)" class="member-name-link">valueOf</a><wbr>(byte[]&nbsp;bytes)</code></div>
 <div class="col-last even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
-<div class="block">Returns the set of bits that are set in <code>words</code>, in the same little-endian layout as
- <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#valueOf(long%5B%5D)" title="class or interface in java.util" class="external-link"><code>BitSet.valueOf(long[])</code></a>: bit <code>n</code> is in the set if <code>
- (words[n / 64] &amp; (1L &lt;&lt; (n % 64))) != 0</code>, for all <code>n &lt; 64 * words.length</code>.</div>
+<div class="block">Returns the set of bits that are set in <code>bytes</code>, in the same little-endian layout as
+ <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#valueOf(byte%5B%5D)" title="class or interface in java.util" class="external-link"><code>BitSet.valueOf(byte[])</code></a>: bit <code>n</code> is in the set if and only if <code>
+ (bytes[n / 8] &amp; (1 &lt;&lt; (n % 8))) != 0</code>, for <code>0 &lt;= n &lt; 8 * bytes.length</code>.</div>
 </div>
-<div class="col-first odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/stream/Collector.html" title="class or interface in java.util.stream" class="external-link">Collector</a><wbr>&lt;<a href="ImmutableBitSet.html" title="class in com.google.mu.collect">ImmutableBitSet</a>, ?, <a href="ImmutableBitSet.html" title="class in com.google.mu.collect">ImmutableBitSet</a>&gt;</code></div>
-<div class="col-second odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#xor()" class="member-name-link">xor</a>()</code></div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static <a href="ImmutableBitSet.html" title="class in com.google.mu.collect">ImmutableBitSet</a></code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#valueOf(long%5B%5D)" class="member-name-link">valueOf</a><wbr>(long[]&nbsp;words)</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
+<div class="block">Returns the set of bits that are set in <code>words</code>, in the same little-endian layout as
+ <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#valueOf(long%5B%5D)" title="class or interface in java.util" class="external-link"><code>BitSet.valueOf(long[])</code></a>: bit <code>n</code> is in the set if and only if <code>
+ (words[n / 64] &amp; (1L &lt;&lt; (n % 64))) != 0</code>, for <code>0 &lt;= n &lt; 64 * words.length</code>.</div>
+</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code>static <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/stream/Collector.html" title="class or interface in java.util.stream" class="external-link">Collector</a><wbr>&lt;<a href="ImmutableBitSet.html" title="class in com.google.mu.collect">ImmutableBitSet</a>, ?, <a href="ImmutableBitSet.html" title="class in com.google.mu.collect">ImmutableBitSet</a>&gt;</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4"><code><a href="#xor()" class="member-name-link">xor</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab1 method-summary-table-tab4">
 <div class="block">Returns a collector of the symmetric difference of the input sets: a bit is in the result if
  it's set in an odd number of input sets.</div>
 </div>
@@ -318,8 +330,9 @@ loadScripts(document, 'script');</script>
 <h3>builderWithExpectedSize</h3>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type"><a href="ImmutableBitSet.Builder.html" title="class in com.google.mu.collect">ImmutableBitSet.Builder</a></span>&nbsp;<span class="element-name">builderWithExpectedSize</span><wbr><span class="parameters">(int&nbsp;expectedBits)</span></div>
-<div class="block">Returns a new builder with room for the bits below <code>expectedBits</code>, the expected <a href="#size()"><code>size()</code></a> of the built set. Bits at or above <code>expectedBits</code> can still be set, and the built
- set's <a href="#size()"><code>size()</code></a> depends only on the bits that are set.</div>
+<div class="block">Returns a new builder with initial space for bits below <code>expectedBits</code>, like <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#%3Cinit%3E(int)" title="class or interface in java.util" class="external-link"><code>BitSet(int)</code></a>. Note that <code>expectedBits</code> is a bit-index bound, not the expected
+ cardinality. Bits at or above <code>expectedBits</code> can still be set, and the built set is
+ trimmed to the bits that are set.</div>
 <dl class="notes">
 <dt>Throws:</dt>
 <dd><code><a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/IllegalArgumentException.html" title="class or interface in java.lang" class="external-link">IllegalArgumentException</a></code> - if <code>expectedBits</code> is negative</dd>
@@ -333,12 +346,21 @@ loadScripts(document, 'script');</script>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type"><a href="ImmutableBitSet.html" title="class in com.google.mu.collect">ImmutableBitSet</a></span>&nbsp;<span class="element-name">valueOf</span><wbr><span class="parameters">(long[]&nbsp;words)</span></div>
 <div class="block">Returns the set of bits that are set in <code>words</code>, in the same little-endian layout as
- <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#valueOf(long%5B%5D)" title="class or interface in java.util" class="external-link"><code>BitSet.valueOf(long[])</code></a>: bit <code>n</code> is in the set if <code>
- (words[n / 64] &amp; (1L &lt;&lt; (n % 64))) != 0</code>, for all <code>n &lt; 64 * words.length</code>.</div>
-<dl class="notes">
-<dt>Throws:</dt>
-<dd><code><a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/IllegalArgumentException.html" title="class or interface in java.lang" class="external-link">IllegalArgumentException</a></code> - if any set bit would have an index above <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/Integer.html#MAX_VALUE" title="class or interface in java.lang" class="external-link"><code>Integer.MAX_VALUE</code></a></dd>
-</dl>
+ <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#valueOf(long%5B%5D)" title="class or interface in java.util" class="external-link"><code>BitSet.valueOf(long[])</code></a>: bit <code>n</code> is in the set if and only if <code>
+ (words[n / 64] &amp; (1L &lt;&lt; (n % 64))) != 0</code>, for <code>0 &lt;= n &lt; 64 * words.length</code>. Subsequent
+ changes to <code>words</code> do not affect the returned set.</div>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="valueOf(byte[])">
+<h3>valueOf</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type"><a href="ImmutableBitSet.html" title="class in com.google.mu.collect">ImmutableBitSet</a></span>&nbsp;<span class="element-name">valueOf</span><wbr><span class="parameters">(byte[]&nbsp;bytes)</span></div>
+<div class="block">Returns the set of bits that are set in <code>bytes</code>, in the same little-endian layout as
+ <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#valueOf(byte%5B%5D)" title="class or interface in java.util" class="external-link"><code>BitSet.valueOf(byte[])</code></a>: bit <code>n</code> is in the set if and only if <code>
+ (bytes[n / 8] &amp; (1 &lt;&lt; (n % 8))) != 0</code>, for <code>0 &lt;= n &lt; 8 * bytes.length</code>. Subsequent
+ changes to <code>bytes</code> do not affect the returned set.</div>
 </div>
 </section>
 </li>
@@ -348,8 +370,8 @@ loadScripts(document, 'script');</script>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/stream/Collector.html" title="class or interface in java.util.stream" class="external-link">Collector</a>&lt;<a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/Integer.html" title="class or interface in java.lang" class="external-link">Integer</a>, ?, <a href="ImmutableBitSet.html" title="class in com.google.mu.collect">ImmutableBitSet</a>&gt;</span>&nbsp;<span class="element-name">toImmutableBitSet</span>()</div>
 <div class="block">Returns a collector of bit indices, the opposite of <a href="#stream()"><code>stream()</code></a>: <code>
- set.stream().boxed().collect(toImmutableBitSet())</code> equals <code>set</code>. Duplicate indices are
- set once, and a negative index throws <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/IndexOutOfBoundsException.html" title="class or interface in java.lang" class="external-link"><code>IndexOutOfBoundsException</code></a>.</div>
+ set.stream().boxed().collect(toImmutableBitSet())</code> equals <code>set</code>. Collecting no indices
+ returns the empty set, duplicate indices are set once, and a negative index throws <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/IndexOutOfBoundsException.html" title="class or interface in java.lang" class="external-link"><code>IndexOutOfBoundsException</code></a>.</div>
 </div>
 </section>
 </li>
@@ -392,19 +414,8 @@ loadScripts(document, 'script');</script>
 <h3>cardinality</h3>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public abstract</span>&nbsp;<span class="return-type">int</span>&nbsp;<span class="element-name">cardinality</span>()</div>
-<div class="block">Returns the number of set bits.</div>
-</div>
-</section>
-</li>
-<li>
-<section class="detail" id="size()">
-<h3>size</h3>
-<div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public abstract</span>&nbsp;<span class="return-type">int</span>&nbsp;<span class="element-name">size</span>()</div>
-<div class="block">Like <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#size()" title="class or interface in java.util" class="external-link"><code>BitSet.size()</code></a>, returns the number of bits of space used: 64 if every
- set bit is below 64 (including the empty set), otherwise 64 times the number of 64-bit words up
- to and including the one holding the highest set bit. As in <code>BitSet.size()</code>, this
- overflows to <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/Integer.html#MIN_VALUE" title="class or interface in java.lang" class="external-link"><code>Integer.MIN_VALUE</code></a> when any bit in <code>[Integer.MAX_VALUE - 63,
+<div class="block">Returns the number of set bits, like <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#cardinality()" title="class or interface in java.util" class="external-link"><code>BitSet.cardinality()</code></a>. As in <code>
+ BitSet.cardinality()</code>, this overflows to <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/Integer.html#MIN_VALUE" title="class or interface in java.lang" class="external-link"><code>Integer.MIN_VALUE</code></a> when every bit in <code>[0,
  Integer.MAX_VALUE]</code> is set.</div>
 </div>
 </section>
@@ -456,6 +467,15 @@ loadScripts(document, 'script');</script>
 </section>
 </li>
 <li>
+<section class="detail" id="toByteArray()">
+<h3>toByteArray</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="modifiers">public final</span>&nbsp;<span class="return-type">byte[]</span>&nbsp;<span class="element-name">toByteArray</span>()</div>
+<div class="block">Returns the set bits as a new array of bytes, in the little-endian layout of <a href="#valueOf(byte%5B%5D)"><code>valueOf(byte[])</code></a> and without trailing zero bytes, like <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#toByteArray()" title="class or interface in java.util" class="external-link"><code>BitSet.toByteArray()</code></a>.</div>
+</div>
+</section>
+</li>
+<li>
 <section class="detail" id="equals(java.lang.Object)">
 <h3>equals</h3>
 <div class="horizontal-scroll">
@@ -473,6 +493,7 @@ loadScripts(document, 'script');</script>
 <h3>hashCode</h3>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public abstract</span>&nbsp;<span class="return-type">int</span>&nbsp;<span class="element-name">hashCode</span>()</div>
+<div class="block">Returns a hash code value consistent with <a href="#equals(java.lang.Object)"><code>equals(java.lang.Object)</code></a>.</div>
 <dl class="notes">
 <dt>Overrides:</dt>
 <dd><code><a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/Object.html#hashCode()" title="class or interface in java.lang" class="external-link">hashCode</a></code>&nbsp;in class&nbsp;<code><a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/Object.html" title="class or interface in java.lang" class="external-link">Object</a></code></dd>

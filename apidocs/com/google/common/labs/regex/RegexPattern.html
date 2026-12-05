@@ -210,7 +210,8 @@ loadScripts(document, 'script');</script>
 <div class="col-first even-row-color"><code>static enum&nbsp;</code></div>
 <div class="col-second even-row-color"><code><a href="RegexPattern.ModifierFlag.html" class="type-name-link" title="enum class in com.google.common.labs.regex">RegexPattern.ModifierFlag</a></code></div>
 <div class="col-last even-row-color">
-<div class="block">Regex modifiers that can be enabled or disabled inline.</div>
+<div class="block">Regex modifiers corresponding to <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html" title="class or interface in java.util.regex" class="external-link"><code>Pattern</code></a> flags (most of which can also be enabled or
+ disabled inline via <code>(?...)</code>).</div>
 </div>
 <div class="col-first odd-row-color"><code>static enum&nbsp;</code></div>
 <div class="col-second odd-row-color"><code><a href="RegexPattern.PosixCharClass.html" class="type-name-link" title="enum class in com.google.common.labs.regex">RegexPattern.PosixCharClass</a></code></div>
@@ -335,9 +336,8 @@ loadScripts(document, 'script');</script>
 <div class="col-second odd-row-color method-summary-table method-summary-table-tab1"><code><a href="#of(java.lang.String,int)" class="member-name-link">of</a><wbr>(<a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;regex,
  int&nbsp;flags)</code></div>
 <div class="col-last odd-row-color method-summary-table method-summary-table-tab1">
-<div class="block">Parses <code>regex</code> as <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html#compile(java.lang.String,int)" title="class or interface in java.util.regex" class="external-link"><code>Pattern.compile(String, int)</code></a> reads it with <code>flags</code>: the
- flags are a leading modifier directive, so <code>of("a b", Pattern.COMMENTS)</code> equals <code>
- of("(?x)a b")</code>.</div>
+<div class="block">Parses <code>regex</code> as <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html#compile(java.lang.String,int)" title="class or interface in java.util.regex" class="external-link"><code>Pattern.compile(String, int)</code></a> reads it with <code>flags</code>, using
+ the same syntactic validation as <a href="#of(java.lang.String)"><code>of(String)</code></a>.</div>
 </div>
 <div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab5"><code>default <a href="RegexPattern.html" title="interface in com.google.common.labs.regex">RegexPattern</a></code></div>
 <div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab5"><code><a href="#precededBy(com.google.common.labs.regex.RegexPattern)" class="member-name-link">precededBy</a><wbr>(<a href="RegexPattern.html" title="interface in com.google.common.labs.regex">RegexPattern</a>&nbsp;prefix)</code></div>
@@ -543,11 +543,18 @@ loadScripts(document, 'script');</script>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">static</span>&nbsp;<span class="return-type"><a href="RegexPattern.html" title="interface in com.google.common.labs.regex">RegexPattern</a></span>&nbsp;<span class="element-name">of</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/String.html" title="class or interface in java.lang" class="external-link">String</a>&nbsp;regex,
  int&nbsp;flags)</span></div>
-<div class="block">Parses <code>regex</code> as <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html#compile(java.lang.String,int)" title="class or interface in java.util.regex" class="external-link"><code>Pattern.compile(String, int)</code></a> reads it with <code>flags</code>: the
- flags are a leading modifier directive, so <code>of("a b", Pattern.COMMENTS)</code> equals <code>
- of("(?x)a b")</code>. Under <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html#LITERAL" title="class or interface in java.util.regex" class="external-link"><code>Pattern.LITERAL</code></a> the whole <code>regex</code> is a <a href="RegexPattern.Literal.html" title="class in com.google.common.labs.regex"><code>RegexPattern.Literal</code></a>, and
- only the flags that still apply to it (<code>i</code>, <code>u</code> and <code>U</code>) stay in the
- directive.</div>
+<div class="block">Parses <code>regex</code> as <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html#compile(java.lang.String,int)" title="class or interface in java.util.regex" class="external-link"><code>Pattern.compile(String, int)</code></a> reads it with <code>flags</code>, using
+ the same syntactic validation as <a href="#of(java.lang.String)"><code>of(String)</code></a>.
+
+ <p>When <code>flags</code> is <code>0</code>, this is equivalent to <a href="#of(java.lang.String)"><code>of(String)</code></a>. Otherwise, the
+ enabled flags become a leading <a href="RegexPattern.ModifierDirective.html" title="class in com.google.common.labs.regex"><code>RegexPattern.ModifierDirective</code></a>, so <code>of("a b",
+ Pattern.COMMENTS)</code> equals <code>of("(?x)a b")</code>. Note that <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html#CANON_EQ" title="class or interface in java.util.regex" class="external-link"><code>Pattern.CANON_EQ</code></a> renders as
+ <code>(?c)</code>, which <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html#compile(java.lang.String)" title="class or interface in java.util.regex" class="external-link"><code>Pattern.compile(String)</code></a> does not accept as an inline modifier.
+
+ <p>Under <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html#LITERAL" title="class or interface in java.util.regex" class="external-link"><code>Pattern.LITERAL</code></a>, <code>regex</code> is treated as a <a href="RegexPattern.Literal.html" title="class in com.google.common.labs.regex"><code>RegexPattern.Literal</code></a> rather than
+ parsed as regex syntax. Only flags that still affect literal matching (<a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html#CASE_INSENSITIVE" title="class or interface in java.util.regex" class="external-link"><code>Pattern.CASE_INSENSITIVE</code></a>, <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html#UNICODE_CASE" title="class or interface in java.util.regex" class="external-link"><code>Pattern.UNICODE_CASE</code></a>, and <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html#UNICODE_CHARACTER_CLASS" title="class or interface in java.util.regex" class="external-link"><code>Pattern.UNICODE_CHARACTER_CLASS</code></a>) are kept in a leading <a href="RegexPattern.ModifierDirective.html" title="class in com.google.common.labs.regex"><code>RegexPattern.ModifierDirective</code></a>; if none of
+ those flags are set, a bare <a href="RegexPattern.Literal.html" title="class in com.google.common.labs.regex"><code>RegexPattern.Literal</code></a> is returned, and if <code>regex</code> is empty with one
+ or more of those flags set, only the <a href="RegexPattern.ModifierDirective.html" title="class in com.google.common.labs.regex"><code>RegexPattern.ModifierDirective</code></a> is returned.</div>
 <dl class="notes">
 <dt>Throws:</dt>
 <dd><code><a href="../parse/Parser.ParseException.html" title="class in com.google.common.labs.parse">Parser.ParseException</a></code> - if the regex pattern is malformed</dd>

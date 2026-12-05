@@ -110,7 +110,8 @@ loadScripts(document, 'script');</script>
 <div class="horizontal-scroll">
 <div class="type-signature"><span class="modifiers">public static enum </span><span class="element-name type-name-label">RegexPattern.ModifierFlag</span>
 <span class="extends-implements">extends <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/Enum.html" title="class or interface in java.lang" class="external-link">Enum</a>&lt;<a href="RegexPattern.ModifierFlag.html" title="enum class in com.google.common.labs.regex">RegexPattern.ModifierFlag</a>&gt;</span></div>
-<div class="block">Regex modifiers that can be enabled or disabled inline.</div>
+<div class="block">Regex modifiers corresponding to <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html" title="class or interface in java.util.regex" class="external-link"><code>Pattern</code></a> flags (most of which can also be enabled or
+ disabled inline via <code>(?...)</code>).</div>
 </div>
 </section>
 <section class="summary">
@@ -134,7 +135,8 @@ loadScripts(document, 'script');</script>
 <div class="table-header col-last">Description</div>
 <div class="col-first even-row-color"><code><a href="#CANONICAL_EQUIVALENCE" class="member-name-link">CANONICAL_EQUIVALENCE</a></code></div>
 <div class="col-last even-row-color">
-<div class="block">Enables canonical equivalence matching (<code>c</code>).</div>
+<div class="block">Enables canonical equivalence matching (<code>c</code>, corresponding to <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html#CANON_EQ" title="class or interface in java.util.regex" class="external-link"><code>Pattern.CANON_EQ</code></a>;
+ note that <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html" title="class or interface in java.util.regex" class="external-link"><code>Pattern</code></a> itself has no inline flag syntax for <code>CANON_EQ</code>).</div>
 </div>
 <div class="col-first odd-row-color"><code><a href="#CASE_INSENSITIVE" class="member-name-link">CASE_INSENSITIVE</a></code></div>
 <div class="col-last odd-row-color">
@@ -142,7 +144,7 @@ loadScripts(document, 'script');</script>
 </div>
 <div class="col-first even-row-color"><code><a href="#COMMENTS" class="member-name-link">COMMENTS</a></code></div>
 <div class="col-last even-row-color">
-<div class="block">Enables comments and whitespace in pattern (<code>x</code>).</div>
+<div class="block">Permits comments and ignores unescaped whitespace in the pattern (<code>x</code>).</div>
 </div>
 <div class="col-first odd-row-color"><code><a href="#DOTALL" class="member-name-link">DOTALL</a></code></div>
 <div class="col-last odd-row-color">
@@ -151,8 +153,8 @@ loadScripts(document, 'script');</script>
 </div>
 <div class="col-first even-row-color"><code><a href="#MULTILINE" class="member-name-link">MULTILINE</a></code></div>
 <div class="col-last even-row-color">
-<div class="block">Enables multiline mode (<code>m</code>), where <code>^</code> and <code>$</code> match at the beginning/end
- of line.</div>
+<div class="block">Enables multiline mode (<code>m</code>), where <code>^</code> and <code>$</code> match at the beginning and
+ end of each line.</div>
 </div>
 <div class="col-first odd-row-color"><code><a href="#UNICODE_CASE" class="member-name-link">UNICODE_CASE</a></code></div>
 <div class="col-last odd-row-color">
@@ -160,7 +162,7 @@ loadScripts(document, 'script');</script>
 </div>
 <div class="col-first even-row-color"><code><a href="#UNICODE_CHARACTER_CLASS" class="member-name-link">UNICODE_CHARACTER_CLASS</a></code></div>
 <div class="col-last even-row-color">
-<div class="block">Enables Unicode character class support (<code>U</code>).</div>
+<div class="block">Enables Unicode character class support (<code>U</code>); also implies <a href="#UNICODE_CASE"><code>UNICODE_CASE</code></a>.</div>
 </div>
 <div class="col-first odd-row-color"><code><a href="#UNIX_LINES" class="member-name-link">UNIX_LINES</a></code></div>
 <div class="col-last odd-row-color">
@@ -239,8 +241,8 @@ the order they are declared.</div>
 <h3>MULTILINE</h3>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public static final</span>&nbsp;<span class="return-type"><a href="RegexPattern.ModifierFlag.html" title="enum class in com.google.common.labs.regex">RegexPattern.ModifierFlag</a></span>&nbsp;<span class="element-name">MULTILINE</span></div>
-<div class="block">Enables multiline mode (<code>m</code>), where <code>^</code> and <code>$</code> match at the beginning/end
- of line.</div>
+<div class="block">Enables multiline mode (<code>m</code>), where <code>^</code> and <code>$</code> match at the beginning and
+ end of each line.</div>
 </div>
 </section>
 </li>
@@ -268,7 +270,7 @@ the order they are declared.</div>
 <h3>COMMENTS</h3>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public static final</span>&nbsp;<span class="return-type"><a href="RegexPattern.ModifierFlag.html" title="enum class in com.google.common.labs.regex">RegexPattern.ModifierFlag</a></span>&nbsp;<span class="element-name">COMMENTS</span></div>
-<div class="block">Enables comments and whitespace in pattern (<code>x</code>).</div>
+<div class="block">Permits comments and ignores unescaped whitespace in the pattern (<code>x</code>).</div>
 </div>
 </section>
 </li>
@@ -277,7 +279,7 @@ the order they are declared.</div>
 <h3>UNICODE_CHARACTER_CLASS</h3>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public static final</span>&nbsp;<span class="return-type"><a href="RegexPattern.ModifierFlag.html" title="enum class in com.google.common.labs.regex">RegexPattern.ModifierFlag</a></span>&nbsp;<span class="element-name">UNICODE_CHARACTER_CLASS</span></div>
-<div class="block">Enables Unicode character class support (<code>U</code>).</div>
+<div class="block">Enables Unicode character class support (<code>U</code>); also implies <a href="#UNICODE_CASE"><code>UNICODE_CASE</code></a>.</div>
 </div>
 </section>
 </li>
@@ -286,7 +288,8 @@ the order they are declared.</div>
 <h3>CANONICAL_EQUIVALENCE</h3>
 <div class="horizontal-scroll">
 <div class="member-signature"><span class="modifiers">public static final</span>&nbsp;<span class="return-type"><a href="RegexPattern.ModifierFlag.html" title="enum class in com.google.common.labs.regex">RegexPattern.ModifierFlag</a></span>&nbsp;<span class="element-name">CANONICAL_EQUIVALENCE</span></div>
-<div class="block">Enables canonical equivalence matching (<code>c</code>).</div>
+<div class="block">Enables canonical equivalence matching (<code>c</code>, corresponding to <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html#CANON_EQ" title="class or interface in java.util.regex" class="external-link"><code>Pattern.CANON_EQ</code></a>;
+ note that <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html" title="class or interface in java.util.regex" class="external-link"><code>Pattern</code></a> itself has no inline flag syntax for <code>CANON_EQ</code>).</div>
 </div>
 </section>
 </li>

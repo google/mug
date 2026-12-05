@@ -860,7 +860,7 @@ loadScripts(document, 'script');</script>
 </dd>
 <dt><a href="com/google/mu/collect/ImmutableBitSet.html#builderWithExpectedSize(int)" class="member-name-link">builderWithExpectedSize(int)</a> - Static method in class com.google.mu.collect.<a href="com/google/mu/collect/ImmutableBitSet.html" title="class in com.google.mu.collect">ImmutableBitSet</a></dt>
 <dd>
-<div class="block">Returns a new builder with room for the bits below <code>expectedBits</code>, the expected <a href="com/google/mu/collect/ImmutableBitSet.html#size()"><code>ImmutableBitSet.size()</code></a> of the built set.</div>
+<div class="block">Returns a new builder with initial space for bits below <code>expectedBits</code>, like <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#%3Cinit%3E(int)" title="class or interface in java.util" class="external-link"><code>BitSet(int)</code></a>.</div>
 </dd>
 <dt><a href="com/google/guava/labs/collect/BinarySearch.Table.html#by(java.util.function.Function)" class="member-name-link">by(Function&lt;Q, ? extends K&gt;)</a> - Method in class com.google.guava.labs.collect.<a href="com/google/guava/labs/collect/BinarySearch.Table.html" title="class in com.google.guava.labs.collect">BinarySearch.Table</a></dt>
 <dd>
@@ -884,7 +884,8 @@ loadScripts(document, 'script');</script>
 </dd>
 <dt><a href="com/google/common/labs/regex/RegexPattern.ModifierFlag.html#CANONICAL_EQUIVALENCE" class="member-name-link">CANONICAL_EQUIVALENCE</a> - Enum constant in enum class com.google.common.labs.regex.<a href="com/google/common/labs/regex/RegexPattern.ModifierFlag.html" title="enum class in com.google.common.labs.regex">RegexPattern.ModifierFlag</a></dt>
 <dd>
-<div class="block">Enables canonical equivalence matching (<code>c</code>).</div>
+<div class="block">Enables canonical equivalence matching (<code>c</code>, corresponding to <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html#CANON_EQ" title="class or interface in java.util.regex" class="external-link"><code>Pattern.CANON_EQ</code></a>;
+ note that <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html" title="class or interface in java.util.regex" class="external-link"><code>Pattern</code></a> itself has no inline flag syntax for <code>CANON_EQ</code>).</div>
 </dd>
 <dt><a href="com/google/common/labs/regex/RegexPattern.Group.Capturing.html#%3Cinit%3E(com.google.common.labs.regex.RegexPattern)" class="member-name-link">Capturing(RegexPattern)</a> - Constructor for record class com.google.common.labs.regex.<a href="com/google/common/labs/regex/RegexPattern.Group.Capturing.html" title="class in com.google.common.labs.regex">RegexPattern.Group.Capturing</a></dt>
 <dd>
@@ -892,7 +893,7 @@ loadScripts(document, 'script');</script>
 </dd>
 <dt><a href="com/google/mu/collect/ImmutableBitSet.html#cardinality()" class="member-name-link">cardinality()</a> - Method in class com.google.mu.collect.<a href="com/google/mu/collect/ImmutableBitSet.html" title="class in com.google.mu.collect">ImmutableBitSet</a></dt>
 <dd>
-<div class="block">Returns the number of set bits.</div>
+<div class="block">Returns the number of set bits, like <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#cardinality()" title="class or interface in java.util" class="external-link"><code>BitSet.cardinality()</code></a>.</div>
 </dd>
 <dt><a href="com/google/common/labs/regex/RegexPattern.ModifierFlag.html#CASE_INSENSITIVE" class="member-name-link">CASE_INSENSITIVE</a> - Enum constant in enum class com.google.common.labs.regex.<a href="com/google/common/labs/regex/RegexPattern.ModifierFlag.html" title="enum class in com.google.common.labs.regex">RegexPattern.ModifierFlag</a></dt>
 <dd>
@@ -1398,7 +1399,7 @@ loadScripts(document, 'script');</script>
 </dd>
 <dt><a href="com/google/common/labs/regex/RegexPattern.ModifierFlag.html#COMMENTS" class="member-name-link">COMMENTS</a> - Enum constant in enum class com.google.common.labs.regex.<a href="com/google/common/labs/regex/RegexPattern.ModifierFlag.html" title="enum class in com.google.common.labs.regex">RegexPattern.ModifierFlag</a></dt>
 <dd>
-<div class="block">Enables comments and whitespace in pattern (<code>x</code>).</div>
+<div class="block">Permits comments and ignores unescaped whitespace in the pattern (<code>x</code>).</div>
 </dd>
 <dt><a href="com/google/guava/labs/collect/InsertionPoint.html#compareTo(com.google.guava.labs.collect.InsertionPoint)" class="member-name-link">compareTo(InsertionPoint&lt;C&gt;)</a> - Method in class com.google.guava.labs.collect.<a href="com/google/guava/labs/collect/InsertionPoint.html" title="class in com.google.guava.labs.collect">InsertionPoint</a></dt>
 <dd>&nbsp;</dd>
@@ -3152,7 +3153,9 @@ loadScripts(document, 'script');</script>
 <div class="block">Returns a hash code value for this object.</div>
 </dd>
 <dt><a href="com/google/mu/collect/ImmutableBitSet.html#hashCode()" class="member-name-link">hashCode()</a> - Method in class com.google.mu.collect.<a href="com/google/mu/collect/ImmutableBitSet.html" title="class in com.google.mu.collect">ImmutableBitSet</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="block">Returns a hash code value consistent with <a href="com/google/mu/collect/ImmutableBitSet.html#equals(java.lang.Object)"><code>ImmutableBitSet.equals(java.lang.Object)</code></a>.</div>
+</dd>
 <dt><a href="com/google/mu/collect/Selection.html#hashCode()" class="member-name-link">hashCode()</a> - Method in interface com.google.mu.collect.<a href="com/google/mu/collect/Selection.html" title="interface in com.google.mu.collect">Selection</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="com/google/mu/safesql/SafeSql.html#hashCode()" class="member-name-link">hashCode()</a> - Method in class com.google.mu.safesql.<a href="com/google/mu/safesql/SafeSql.html" title="class in com.google.mu.safesql">SafeSql</a></dt>
@@ -4206,7 +4209,9 @@ loadScripts(document, 'script');</script>
 <div class="block">Returns the value of the <code>max</code> record component.</div>
 </dd>
 <dt><a href="com/google/common/labs/regex/RegexPattern.Quantifier.html#max()" class="member-name-link">max()</a> - Method in interface com.google.common.labs.regex.<a href="com/google/common/labs/regex/RegexPattern.Quantifier.html" title="interface in com.google.common.labs.regex">RegexPattern.Quantifier</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="block">Returns the maximum number of repetitions matched by this quantifier, or <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/lang/Integer.html#MAX_VALUE" title="class or interface in java.lang" class="external-link"><code>Integer.MAX_VALUE</code></a> if unbounded.</div>
+</dd>
 <dt><a href="com/google/mu/util/Ordinal.html#MAX_VALUE" class="member-name-link">MAX_VALUE</a> - Static variable in class com.google.mu.util.<a href="com/google/mu/util/Ordinal.html" title="class in com.google.mu.util">Ordinal</a></dt>
 <dd>
 <div class="block">The maximum ordinal.</div>
@@ -4294,7 +4299,9 @@ loadScripts(document, 'script');</script>
 <div class="block">Returns the value of the <code>min</code> record component.</div>
 </dd>
 <dt><a href="com/google/common/labs/regex/RegexPattern.Quantifier.html#min()" class="member-name-link">min()</a> - Method in interface com.google.common.labs.regex.<a href="com/google/common/labs/regex/RegexPattern.Quantifier.html" title="interface in com.google.common.labs.regex">RegexPattern.Quantifier</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="block">Returns the minimum number of repetitions matched by this quantifier.</div>
+</dd>
 <dt><a href="com/google/mu/util/stream/BiCollectors.html#minBy(java.util.Comparator,java.util.Comparator)" class="member-name-link">minBy(Comparator&lt;? super K&gt;, Comparator&lt;? super V&gt;)</a> - Static method in class com.google.mu.util.stream.<a href="com/google/mu/util/stream/BiCollectors.html" title="class in com.google.mu.util.stream">BiCollectors</a></dt>
 <dd>
 <div class="block">Returns a <a href="com/google/mu/util/stream/BiCollector.html" title="interface in com.google.mu.util.stream"><code>BiCollector</code></a> that finds the minimum pair according to <code>keyComparator</code>
@@ -4361,8 +4368,8 @@ loadScripts(document, 'script');</script>
 </dd>
 <dt><a href="com/google/common/labs/regex/RegexPattern.ModifierFlag.html#MULTILINE" class="member-name-link">MULTILINE</a> - Enum constant in enum class com.google.common.labs.regex.<a href="com/google/common/labs/regex/RegexPattern.ModifierFlag.html" title="enum class in com.google.common.labs.regex">RegexPattern.ModifierFlag</a></dt>
 <dd>
-<div class="block">Enables multiline mode (<code>m</code>), where <code>^</code> and <code>$</code> match at the beginning/end
- of line.</div>
+<div class="block">Enables multiline mode (<code>m</code>), where <code>^</code> and <code>$</code> match at the beginning and
+ end of each line.</div>
 </dd>
 <dt><a href="com/google/mu/cel/CelExpr.html#multiply(com.google.mu.cel.CelExpr)" class="member-name-link">multiply(CelExpr)</a> - Method in interface com.google.mu.cel.<a href="com/google/mu/cel/CelExpr.html" title="interface in com.google.mu.cel">CelExpr</a></dt>
 <dd>
@@ -4639,9 +4646,8 @@ loadScripts(document, 'script');</script>
 </dd>
 <dt><a href="com/google/common/labs/regex/RegexPattern.html#of(java.lang.String,int)" class="member-name-link">of(String, int)</a> - Static method in interface com.google.common.labs.regex.<a href="com/google/common/labs/regex/RegexPattern.html" title="interface in com.google.common.labs.regex">RegexPattern</a></dt>
 <dd>
-<div class="block">Parses <code>regex</code> as <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html#compile(java.lang.String,int)" title="class or interface in java.util.regex" class="external-link"><code>Pattern.compile(String, int)</code></a> reads it with <code>flags</code>: the
- flags are a leading modifier directive, so <code>of("a b", Pattern.COMMENTS)</code> equals <code>
- of("(?x)a b")</code>.</div>
+<div class="block">Parses <code>regex</code> as <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html#compile(java.lang.String,int)" title="class or interface in java.util.regex" class="external-link"><code>Pattern.compile(String, int)</code></a> reads it with <code>flags</code>, using
+ the same syntactic validation as <a href="com/google/common/labs/regex/RegexPattern.html#of(java.lang.String)"><code>RegexPattern.of(String)</code></a>.</div>
 </dd>
 <dt><a href="com/google/mu/bigquery/ParameterizedQuery.html#of(java.lang.String,java.lang.Object...)" class="member-name-link">of(String, Object...)</a> - Static method in class com.google.mu.bigquery.<a href="com/google/mu/bigquery/ParameterizedQuery.html" title="class in com.google.mu.bigquery">ParameterizedQuery</a></dt>
 <dd>
@@ -6042,7 +6048,8 @@ loadScripts(document, 'script');</script>
 </dd>
 <dt><a href="com/google/common/labs/regex/RegexPattern.ModifierFlag.html" class="type-name-link" title="enum class in com.google.common.labs.regex">RegexPattern.ModifierFlag</a> - Enum Class in <a href="com/google/common/labs/regex/package-summary.html">com.google.common.labs.regex</a></dt>
 <dd>
-<div class="block">Regex modifiers that can be enabled or disabled inline.</div>
+<div class="block">Regex modifiers corresponding to <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/regex/Pattern.html" title="class or interface in java.util.regex" class="external-link"><code>Pattern</code></a> flags (most of which can also be enabled or
+ disabled inline via <code>(?...)</code>).</div>
 </dd>
 <dt><a href="com/google/common/labs/regex/RegexPattern.PosixCharClass.html" class="type-name-link" title="enum class in com.google.common.labs.regex">RegexPattern.PosixCharClass</a> - Enum Class in <a href="com/google/common/labs/regex/package-summary.html">com.google.common.labs.regex</a></dt>
 <dd>
@@ -6456,12 +6463,6 @@ loadScripts(document, 'script');</script>
 <dt><a href="com/google/mu/collect/Chain.html#size()" class="member-name-link">size()</a> - Method in class com.google.mu.collect.<a href="com/google/mu/collect/Chain.html" title="class in com.google.mu.collect">Chain</a></dt>
 <dd>
 <div class="block">Returns the size of the chain.</div>
-</dd>
-<dt><a href="com/google/mu/collect/ImmutableBitSet.html#size()" class="member-name-link">size()</a> - Method in class com.google.mu.collect.<a href="com/google/mu/collect/ImmutableBitSet.html" title="class in com.google.mu.collect">ImmutableBitSet</a></dt>
-<dd>
-<div class="block">Like <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#size()" title="class or interface in java.util" class="external-link"><code>BitSet.size()</code></a>, returns the number of bits of space used: 64 if every
- set bit is below 64 (including the empty set), otherwise 64 times the number of 64-bit words up
- to and including the one holding the highest set bit.</div>
 </dd>
 <dt><a href="com/google/mu/util/stream/BiStream.html#skip(int)" class="member-name-link">skip(int)</a> - Method in class com.google.mu.util.stream.<a href="com/google/mu/util/stream/BiStream.html" title="class in com.google.mu.util.stream">BiStream</a></dt>
 <dd>
@@ -7202,6 +7203,10 @@ loadScripts(document, 'script');</script>
 <dd>
 <div class="block">Returns a new builder initialized with the same prefix mappings in this table.</div>
 </dd>
+<dt><a href="com/google/mu/collect/ImmutableBitSet.html#toByteArray()" class="member-name-link">toByteArray()</a> - Method in class com.google.mu.collect.<a href="com/google/mu/collect/ImmutableBitSet.html" title="class in com.google.mu.collect">ImmutableBitSet</a></dt>
+<dd>
+<div class="block">Returns the set bits as a new array of bytes, in the little-endian layout of <a href="com/google/mu/collect/ImmutableBitSet.html#valueOf(byte%5B%5D)"><code>ImmutableBitSet.valueOf(byte[])</code></a> and without trailing zero bytes, like <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#toByteArray()" title="class or interface in java.util" class="external-link"><code>BitSet.toByteArray()</code></a>.</div>
+</dd>
 <dt><a href="com/google/guava/labs/base/CaseFormats.html#toCase(com.google.common.base.CaseFormat,java.lang.String)" class="member-name-link">toCase(CaseFormat, String)</a> - Static method in class com.google.guava.labs.base.<a href="com/google/guava/labs/base/CaseFormats.html" title="class in com.google.guava.labs.base">CaseFormats</a></dt>
 <dd>
 <div class="block">Converts <code>input</code> string to using the given <a href="https://javadoc.io/doc/com.google.guava/guava/latest/com/google/common/base/CaseFormat.html" title="class or interface in com.google.common.base" class="external-link"><code>CaseFormat</code></a>.</div>
@@ -7839,7 +7844,7 @@ loadScripts(document, 'script');</script>
 </dd>
 <dt><a href="com/google/common/labs/regex/RegexPattern.ModifierFlag.html#UNICODE_CHARACTER_CLASS" class="member-name-link">UNICODE_CHARACTER_CLASS</a> - Enum constant in enum class com.google.common.labs.regex.<a href="com/google/common/labs/regex/RegexPattern.ModifierFlag.html" title="enum class in com.google.common.labs.regex">RegexPattern.ModifierFlag</a></dt>
 <dd>
-<div class="block">Enables Unicode character class support (<code>U</code>).</div>
+<div class="block">Enables Unicode character class support (<code>U</code>); also implies <a href="com/google/common/labs/regex/RegexPattern.ModifierFlag.html#UNICODE_CASE"><code>RegexPattern.ModifierFlag.UNICODE_CASE</code></a>.</div>
 </dd>
 <dt><a href="com/google/common/labs/email/EmailAddress.html#unicodeDisplayName()" class="member-name-link">unicodeDisplayName()</a> - Method in class com.google.common.labs.email.<a href="com/google/common/labs/email/EmailAddress.html" title="class in com.google.common.labs.email">EmailAddress</a></dt>
 <dd>
@@ -7978,11 +7983,17 @@ loadScripts(document, 'script');</script>
 <dd>
 <div class="block"><code>CelExpr.value(123)</code> is equivalent to <code>CelExpr.of("123")</code>.</div>
 </dd>
+<dt><a href="com/google/mu/collect/ImmutableBitSet.html#valueOf(byte%5B%5D)" class="member-name-link">valueOf(byte[])</a> - Static method in class com.google.mu.collect.<a href="com/google/mu/collect/ImmutableBitSet.html" title="class in com.google.mu.collect">ImmutableBitSet</a></dt>
+<dd>
+<div class="block">Returns the set of bits that are set in <code>bytes</code>, in the same little-endian layout as
+ <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#valueOf(byte%5B%5D)" title="class or interface in java.util" class="external-link"><code>BitSet.valueOf(byte[])</code></a>: bit <code>n</code> is in the set if and only if <code>
+ (bytes[n / 8] &amp; (1 &lt;&lt; (n % 8))) != 0</code>, for <code>0 &lt;= n &lt; 8 * bytes.length</code>.</div>
+</dd>
 <dt><a href="com/google/mu/collect/ImmutableBitSet.html#valueOf(long%5B%5D)" class="member-name-link">valueOf(long[])</a> - Static method in class com.google.mu.collect.<a href="com/google/mu/collect/ImmutableBitSet.html" title="class in com.google.mu.collect">ImmutableBitSet</a></dt>
 <dd>
 <div class="block">Returns the set of bits that are set in <code>words</code>, in the same little-endian layout as
- <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#valueOf(long%5B%5D)" title="class or interface in java.util" class="external-link"><code>BitSet.valueOf(long[])</code></a>: bit <code>n</code> is in the set if <code>
- (words[n / 64] &amp; (1L &lt;&lt; (n % 64))) != 0</code>, for all <code>n &lt; 64 * words.length</code>.</div>
+ <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/BitSet.html#valueOf(long%5B%5D)" title="class or interface in java.util" class="external-link"><code>BitSet.valueOf(long[])</code></a>: bit <code>n</code> is in the set if and only if <code>
+ (words[n / 64] &amp; (1L &lt;&lt; (n % 64))) != 0</code>, for <code>0 &lt;= n &lt; 64 * words.length</code>.</div>
 </dd>
 <dt><a href="com/google/common/labs/regex/RegexPattern.Anchor.html#valueOf(java.lang.String)" class="member-name-link">valueOf(String)</a> - Static method in enum class com.google.common.labs.regex.<a href="com/google/common/labs/regex/RegexPattern.Anchor.html" title="enum class in com.google.common.labs.regex">RegexPattern.Anchor</a></dt>
 <dd>
