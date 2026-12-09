@@ -4,11 +4,11 @@ Low-boilerplate, fast, idiomatic Java parser combinator, aimed to replace regex 
 
 ### How is dot-parse different from the other 27 parser combinators created in the past 15 years?
 
-- The first and _only_ Java combinator designed to **supersede Regex**.
+- The _only_ Java combinator designed to **supersede Regex**.
 - One of the few that prioritizes **developer velocity** and learning curve over academic "monad" theory ([code comparison](./demo.md)).
-- The first and _only_ Java combinator that completely eliminates nasty **infinite loops** and ***`StackOverflowError`*** from left recursion.
+- The _only_ Java combinator that completely eliminates **infinite loops** and ***`StackOverflowError`*** from left recursion.
 - **Freakin fast**! (faster than regex, and mainstream parser generators like ANTLR and JavaCC - [benchmark](./BENCHMARK.md)).
-- Idiomatic Java API - you don't need to know Haskell, Scala or the Monad theory.
+- Modern, idiomatic Java API.
 - Unique per-execution `parseSkipping(Character::isWhitespace, input)`; no need to meticulously wrap every grammar rule.
 
 ---
