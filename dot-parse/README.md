@@ -9,7 +9,7 @@ Low-boilerplate, fast, idiomatic Java parser combinator, aimed to replace regex 
 - The first and _only_ Java combinator that completely eliminates nasty **infinite loops** and ***`StackOverflowError`*** from left recursion.
 - **Freakin fast**! (faster than regex, and mainstream parser generators like ANTLR and JavaCC - [benchmark](./BENCHMARK.md)).
 - Idiomatic Java API - you don't need to know Haskell, Scala or the Monad theory.
-- Unique per-execution `.parseSkipping(Character::isWhitespace, input)`; no need to meticulously wrap every grammar rule.
+- Unique per-execution `parseSkipping(Character::isWhitespace, input)`; no need to meticulously wrap every grammar rule.
 
 ---
 
