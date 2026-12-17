@@ -42,6 +42,7 @@ import com.google.common.collect.ImmutableSet;
 import com.google.common.labs.parse.Parser.ParseException;
 import com.google.common.testing.NullPointerTester;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
+import com.google.mu.function.Function5;
 import com.google.mu.util.CharPredicate;
 import com.google.mu.util.stream.BiStream;
 import java.io.IOException;
@@ -2417,6 +2418,409 @@ public class ParserTest {
         (a, b, c, d) -> a + b + c + d);
     assertThrows(ParseException.class, () -> seq.parse("bcx"));
     assertThat(seq.optional().parse("bcx", i -> {})).isEmpty();
+  }
+
+  @Test public void sequence5_parse() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parse("abcde")).isEqualTo("abcde");
+  }
+
+  @Test public void sequence5_optionalParse() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.optional().parse("abcde", i -> {})).hasValue("abcde");
+  }
+
+  @Test public void sequence5_matches() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.matches("abcde")).isTrue();
+  }
+
+  @Test public void sequence5_parseToStream() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parseToStream("abcde")).containsExactly("abcde");
+  }
+
+  @Test public void sequence5_parseToStream_emptyInput() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parseToStream("")).isEmpty();
+  }
+
+  @Test public void sequence5_probe() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.probe("abcde")).containsExactly("abcde");
+  }
+
+  @Test public void sequence5_probe_emptyInput() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.probe("")).isEmpty();
+  }
+
+  @Test public void sequence5_source() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> "combined");
+    assertThat(seq.source().parse("abcde")).isEqualTo("abcde");
+  }
+
+  @Test public void sequence5_combinerVariance() {
+    Function5<Object, Object, Object, Object, Object, String> combiner =
+        (a, b, c, d, e) -> a + "-" + b + "-" + c + "-" + d + "-" + e;
+    Parser<CharSequence> seq =
+        sequence(string("a"), string("b"), string("c"), string("d"), string("e"), combiner);
+    assertThat(seq.parse("abcde")).isEqualTo("a-b-c-d-e");
+  }
+
+  @Test public void sequence5_nullValues() {
+    Parser<List<Object>> seq = sequence(
+        string("a").thenReturn(null),
+        string("b").thenReturn(null),
+        string("c").thenReturn(null),
+        string("d").thenReturn(null),
+        string("e").thenReturn(null),
+        (a, b, c, d, e) -> asList(a, b, c, d, e));
+    assertThat(seq.parse("abcde")).containsExactly(null, null, null, null, null);
+  }
+
+  @Test public void sequence5_skipping() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parseSkipping(whitespace(), " a b c d e ")).isEqualTo("abcde");
+  }
+
+  @Test public void sequence5_combinerFail_reportedAtStart() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> {
+          throw Parser.fail("invalid combination");
+        });
+    ParseException thrown = assertThrows(ParseException.class, () -> seq.parse("abcde"));
+    assertThat(thrown).hasMessageThat().contains("1:1");
+    assertThat(thrown).hasMessageThat().contains("invalid combination");
+  }
+
+  @Test public void sequence5_firstRuleFails() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    ParseException thrown = assertThrows(ParseException.class, () -> seq.parse("xbcde"));
+    assertThat(thrown).hasMessageThat().contains("1:1");
+    assertThat(thrown).hasMessageThat().contains("expecting <a>");
+  }
+
+  @Test public void sequence5_secondRuleFails() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    ParseException thrown = assertThrows(ParseException.class, () -> seq.parse("axcde"));
+    assertThat(thrown).hasMessageThat().contains("1:2");
+    assertThat(thrown).hasMessageThat().contains("expecting <b>");
+  }
+
+  @Test public void sequence5_thirdRuleFails() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    ParseException thrown = assertThrows(ParseException.class, () -> seq.parse("abxde"));
+    assertThat(thrown).hasMessageThat().contains("1:3");
+    assertThat(thrown).hasMessageThat().contains("expecting <c>");
+  }
+
+  @Test public void sequence5_fourthRuleFails() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    ParseException thrown = assertThrows(ParseException.class, () -> seq.parse("abcxe"));
+    assertThat(thrown).hasMessageThat().contains("1:4");
+    assertThat(thrown).hasMessageThat().contains("expecting <d>");
+  }
+
+  @Test public void sequence5_fifthRuleFails() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    ParseException thrown = assertThrows(ParseException.class, () -> seq.parse("abcdx"));
+    assertThat(thrown).hasMessageThat().contains("1:5");
+    assertThat(thrown).hasMessageThat().contains("expecting <e>");
+  }
+
+  @Test public void sequence5_secondRuleOptional_optionalRuleMatches() {
+    Parser<String> seq = sequence(
+        string("a"), string("b").orElse("B"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parse("abcde")).isEqualTo("abcde");
+  }
+
+  @Test public void sequence5_secondRuleOptional_optionalRuleDoesNotMatch() {
+    Parser<String> seq = sequence(
+        string("a"), string("b").orElse("B"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parse("acde")).isEqualTo("aBcde");
+  }
+
+  @Test public void sequence5_thirdRuleOptional_optionalRuleMatches() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c").orElse("C"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parse("abcde")).isEqualTo("abcde");
+  }
+
+  @Test public void sequence5_thirdRuleOptional_optionalRuleDoesNotMatch() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c").orElse("C"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parse("abde")).isEqualTo("abCde");
+  }
+
+  @Test public void sequence5_fourthRuleOptional_optionalRuleMatches() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d").orElse("D"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parse("abcde")).isEqualTo("abcde");
+  }
+
+  @Test public void sequence5_fourthRuleOptional_optionalRuleDoesNotMatch() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d").orElse("D"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parse("abce")).isEqualTo("abcDe");
+  }
+
+  @Test public void sequence5_fifthRuleOptional_optionalRuleMatches() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d"), string("e").orElse("E"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parse("abcde")).isEqualTo("abcde");
+  }
+
+  @Test public void sequence5_fifthRuleOptional_optionalRuleDoesNotMatch() {
+    Parser<String> seq = sequence(
+        string("a"), string("b"), string("c"), string("d"), string("e").orElse("E"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parse("abcd")).isEqualTo("abcdE");
+  }
+
+  @Test public void sequence5_allTrailingRulesOptional_noneMatch() {
+    Parser<String> seq = sequence(
+        string("a"),
+        string("b").orElse("B"),
+        string("c").orElse("C"),
+        string("d").orElse("D"),
+        string("e").orElse("E"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parse("a")).isEqualTo("aBCDE");
+  }
+
+  @Test public void sequence5_firstRuleOptional_optionalRuleMatches_parse() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parse("abcde")).isEqualTo("abcde");
+  }
+
+  @Test public void sequence5_firstRuleOptional_optionalRuleMatches_matches() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.matches("abcde")).isTrue();
+  }
+
+  @Test public void sequence5_firstRuleOptional_optionalRuleMatches_parseToStream() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parseToStream("abcde")).containsExactly("abcde");
+  }
+
+  @Test public void sequence5_firstRuleOptional_optionalRuleMatches_probe() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.probe("abcde")).containsExactly("abcde");
+  }
+
+  @Test public void sequence5_firstRuleOptional_optionalRuleMatches_source() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> "combined");
+    assertThat(seq.source().parse("abcde")).isEqualTo("abcde");
+  }
+
+  @Test public void sequence5_firstRuleOptional_optionalRuleDoesNotMatch_parse() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parse("bcde")).isEqualTo("Abcde");
+  }
+
+  @Test public void sequence5_firstRuleOptional_optionalRuleDoesNotMatch_matches() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.matches("bcde")).isTrue();
+  }
+
+  @Test public void sequence5_firstRuleOptional_optionalRuleDoesNotMatch_parseToStream() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parseToStream("bcde")).containsExactly("Abcde");
+  }
+
+  @Test public void sequence5_firstRuleOptional_optionalRuleDoesNotMatch_probe() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.probe("bcde")).containsExactly("Abcde");
+  }
+
+  @Test public void sequence5_firstRuleOptional_optionalRuleDoesNotMatch_source() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> "combined");
+    assertThat(seq.source().parse("bcde")).isEqualTo("bcde");
+  }
+
+  @Test public void sequence5_firstRuleOptional_ambiguous_firstMatches() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("a"), string("a"), string("a"), string("b"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parse("aaaab")).isEqualTo("aaaab");
+  }
+
+  @Test public void sequence5_firstRuleOptional_doesNotBacktrackPastSecondRule() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("a"), string("a"), string("a"), string("b"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    ParseException thrown = assertThrows(ParseException.class, () -> seq.parse("aaab"));
+    assertThat(thrown).hasMessageThat().contains("1:4");
+    assertThat(thrown).hasMessageThat().contains("expecting <a>");
+  }
+
+  @Test public void sequence5_firstRuleOptional_allOtherOptionalRulesAbsent() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"),
+        string("b"),
+        string("c").orElse("C"),
+        string("d").orElse("D"),
+        string("e").orElse("E"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parse("b")).isEqualTo("AbCDE");
+  }
+
+  @Test public void sequence5_firstRuleOptional_skipping() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    assertThat(seq.parseSkipping(whitespace(), " b c d e ")).isEqualTo("Abcde");
+  }
+
+  @Test public void sequence5_firstRuleOptional_nullValues() {
+    Parser<List<Object>> seq = sequence(
+        string("a").orElse(null),
+        string("b").thenReturn(null),
+        string("c").thenReturn(null),
+        string("d").thenReturn(null),
+        string("e").thenReturn(null),
+        (a, b, c, d, e) -> asList(a, b, c, d, e));
+    assertThat(seq.parse("bcde")).containsExactly(null, null, null, null, null);
+  }
+
+  @Test public void sequence5_firstRuleOptional_combinerFail_reportedAtStart() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> {
+          throw Parser.fail("invalid combination");
+        });
+    ParseException thrown = assertThrows(ParseException.class, () -> seq.parse("bcde"));
+    assertThat(thrown).hasMessageThat().contains("1:1");
+    assertThat(thrown).hasMessageThat().contains("invalid combination");
+  }
+
+  @Test public void sequence5_firstRuleOptional_matches_secondRuleFails() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    ParseException thrown = assertThrows(ParseException.class, () -> seq.parse("axcde"));
+    assertThat(thrown).hasMessageThat().contains("1:2");
+    assertThat(thrown).hasMessageThat().contains("expecting <b>");
+  }
+
+  @Test public void sequence5_firstRuleOptional_doesNotMatch_secondRuleFails() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    ParseException thrown = assertThrows(ParseException.class, () -> seq.parse("xcde"));
+    assertThat(thrown).hasMessageThat().contains("1:1");
+    assertThat(thrown).hasMessageThat().contains("expecting one of [a, b]");
+  }
+
+  @Test public void sequence5_firstRuleOptional_matches_thirdRuleFails() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    ParseException thrown = assertThrows(ParseException.class, () -> seq.parse("abxde"));
+    assertThat(thrown).hasMessageThat().contains("1:3");
+    assertThat(thrown).hasMessageThat().contains("expecting <c>");
+  }
+
+  @Test public void sequence5_firstRuleOptional_doesNotMatch_thirdRuleFails() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    ParseException thrown = assertThrows(ParseException.class, () -> seq.parse("bxde"));
+    assertThat(thrown).hasMessageThat().contains("1:2");
+    assertThat(thrown).hasMessageThat().contains("expecting <c>");
+  }
+
+  @Test public void sequence5_firstRuleOptional_matches_fourthRuleFails() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    ParseException thrown = assertThrows(ParseException.class, () -> seq.parse("abcxe"));
+    assertThat(thrown).hasMessageThat().contains("1:4");
+    assertThat(thrown).hasMessageThat().contains("expecting <d>");
+  }
+
+  @Test public void sequence5_firstRuleOptional_doesNotMatch_fourthRuleFails() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    ParseException thrown = assertThrows(ParseException.class, () -> seq.parse("bcxe"));
+    assertThat(thrown).hasMessageThat().contains("1:3");
+    assertThat(thrown).hasMessageThat().contains("expecting <d>");
+  }
+
+  @Test public void sequence5_firstRuleOptional_matches_fifthRuleFails() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    ParseException thrown = assertThrows(ParseException.class, () -> seq.parse("abcdx"));
+    assertThat(thrown).hasMessageThat().contains("1:5");
+    assertThat(thrown).hasMessageThat().contains("expecting <e>");
+  }
+
+  @Test public void sequence5_firstRuleOptional_doesNotMatch_fifthRuleFails() {
+    Parser<String> seq = sequence(
+        string("a").orElse("A"), string("b"), string("c"), string("d"), string("e"),
+        (a, b, c, d, e) -> a + b + c + d + e);
+    ParseException thrown = assertThrows(ParseException.class, () -> seq.parse("bcdx"));
+    assertThat(thrown).hasMessageThat().contains("1:4");
+    assertThat(thrown).hasMessageThat().contains("expecting <e>");
   }
 
   @Test public void sequence_noResultLambda_firstParserFails() {

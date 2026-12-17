@@ -47,6 +47,7 @@ import com.google.errorprone.annotations.concurrent.LazyInit;
 import com.google.mu.collect.ImmutableBitSet;
 import com.google.mu.function.CheckedIntConsumer;
 import com.google.mu.function.Function4;
+import com.google.mu.function.Function5;
 import com.google.mu.function.ObjInt2Function;
 import com.google.mu.function.TriFunction;
 import com.google.mu.util.Both;
@@ -797,6 +798,40 @@ public abstract non-sealed class Parser<T> implements Production<T> {
         sequence(a, b, AbstractMap.SimpleImmutableEntry<A, B>::new),
         sequence(allowZeroWidth(c), d, AbstractMap.SimpleImmutableEntry<C, D>::new),
         (ab, cd) -> combiner.apply(ab.getKey(), ab.getValue(), cd.getKey(), cd.getValue()));
+  }
+
+  /**
+   * Sequentially matches {@code a}, {@code b}, {@code c}, {@code d} and {@code e}, and then
+   * combines the results using the {@code combiner} function.
+   *
+   * @since 11.5
+   */
+  public static <A, B, C, D, E, R> Parser<R> sequence(
+      Parser<A> a, Production<B> b, Production<C> c, Production<D> d, Production<E> e,
+      Function5<? super A, ? super B, ? super C, ? super D, ? super E, ? extends R> combiner) {
+    requireNonNull(combiner);
+    return sequence(
+        sequence(a, b, AbstractMap.SimpleImmutableEntry<A, B>::new),
+        sequence(allowZeroWidth(c), d, AbstractMap.SimpleImmutableEntry<C, D>::new),
+        e,
+        (ab, cd, v5) -> combiner.apply(ab.getKey(), ab.getValue(), cd.getKey(), cd.getValue(), v5));
+  }
+
+  /**
+   * Sequentially matches {@code a}, {@code b}, {@code c}, {@code d} and {@code e}, and then
+   * combines the results using the {@code combiner} function.
+   *
+   * @since 11.5
+   */
+  public static <A, B, C, D, E, R> Parser<R> sequence(
+      Parser<A>.OrEmpty a, Parser<B> b, Production<C> c, Production<D> d, Production<E> e,
+      Function5<? super A, ? super B, ? super C, ? super D, ? super E, ? extends R> combiner) {
+    requireNonNull(combiner);
+    return sequence(
+        sequence(a, b, AbstractMap.SimpleImmutableEntry<A, B>::new),
+        sequence(allowZeroWidth(c), d, AbstractMap.SimpleImmutableEntry<C, D>::new),
+        e,
+        (ab, cd, v5) -> combiner.apply(ab.getKey(), ab.getValue(), cd.getKey(), cd.getValue(), v5));
   }
 
   /**
