@@ -17,6 +17,7 @@ package com.google.common.labs.parse;
 
 import static com.google.common.labs.parse.Utils.checkArgument;
 import static com.google.mu.util.stream.MoreStreams.iterateOnce;
+import static java.lang.Math.max;
 import static java.util.Objects.requireNonNull;
 
 import com.google.common.labs.regex.RegexPattern;
@@ -25,6 +26,8 @@ import com.google.mu.util.Substring;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -35,19 +38,32 @@ abstract class CharInput {
   int nestingLevel = 0;
   private int maxRuleStart = -1;
   private int backtrackBudget = MAX_BACKTRACK_BUDGET;
+  private Map<Integer, int[]> backtrackVisits;
 
   /**
-   * Consumes one unit from the per-parse backtracking budget, refilling up to {@link
-   * #MAX_BACKTRACK_BUDGET} whenever {@code start} advances past {@code maxRuleStart}. Returns
-   * {@code false} when the budget is exhausted.
+   * Checks whether entering a recursive {@link Parser.Rule} at {@code start} is within the
+   * backtracking budget. Uses a zero-allocation capped token bucket on the fast path, falling back
+   * to per-index visit counting only once the bucket is depleted.
    */
-  final boolean potentiallyBacktrackAt(int start, int budgetPerChar) {
+  final boolean potentiallyBacktrackAt(int start, int maxRecursionDepth) {
     if (start > maxRuleStart) {
-      long refill = ((long) start - maxRuleStart) * budgetPerChar;
+      int refillPerChar = max(100, maxRecursionDepth);
+      long refill = ((long) start - maxRuleStart) * refillPerChar;
       backtrackBudget = (int) Math.min(MAX_BACKTRACK_BUDGET, backtrackBudget + refill);
       maxRuleStart = start;
+      if (backtrackBudget == MAX_BACKTRACK_BUDGET) {
+        backtrackVisits = null;
+      }
     }
-    return --backtrackBudget >= 0;
+    if (backtrackBudget > 0) {
+      --backtrackBudget;
+      return true;
+    }
+    if (backtrackVisits == null) {
+      backtrackVisits = new HashMap<>();
+    }
+    int maxVisitsPerIndex = max(1000, maxRecursionDepth);
+    return ++backtrackVisits.computeIfAbsent(start, k -> new int[1])[0] <= maxVisitsPerIndex;
   }
 
   /**
@@ -112,7 +128,12 @@ abstract class CharInput {
   abstract void appendTo(StringBuilder builder, int fromIndex, int untilIndex);
 
   /** characters before {@code checkpointIndex} are no longer needed. */
-  void markCheckpoint(int checkpointIndex) {}
+  final void markCheckpoint(int checkpointIndex) {
+    backtrackVisits = null;
+    compact(checkpointIndex);
+  }
+
+  void compact(int checkpointIndex) {}
 
   /**
    * Skips consecutive characters starting from {@code fromIndex} matching {@code condition} and
@@ -327,7 +348,7 @@ abstract class CharInput {
         builder.append(chars, toPhysicalIndex(fromIndex), toPhysicalIndex(untilIndex));
       }
 
-      @Override void markCheckpoint(int checkpointIndex) {
+      @Override void compact(int checkpointIndex) {
         int unused = checkpointIndex - garbageCharCount;
         if (unused > compactionThreshold) {
           chars.delete(0, unused);

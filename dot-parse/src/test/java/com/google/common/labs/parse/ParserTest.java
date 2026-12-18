@@ -7505,7 +7505,7 @@ public class ParserTest {
     assertThat(thrown.getSourceIndex()).isAtMost(50);
   }
 
-  @Test(timeout = 2000)
+  @Test(timeout = 500)
   public void define_exponentialBacktrackingAfterLongPrefix_failsFast() {
     Parser<String> expr = define(
         body -> anyOf(
@@ -7520,7 +7520,7 @@ public class ParserTest {
     assertThat(thrown.getSourceIndex()).isAtLeast(40_000);
   }
 
-  @Test(timeout = 2000)
+  @Test(timeout = 500)
   public void define_alternatingIndicesExponentialBacktracking_failsFast() {
     Parser<String> parser = define(
         body -> anyOf(
@@ -7542,7 +7542,59 @@ public class ParserTest {
     assertThat(list.parse(input)).hasSize(150_000);
   }
 
-  @Test(timeout = 2000)
+  @Test public void define_largeTwoPassBacktrack_succeeds() {
+    Parser<String> item = define(body -> body.between("(", ")").or(digits()));
+    Parser<List<String>> list = item.atLeastOnceDelimitedBy(",");
+    Parser<List<String>> parser = anyOf(list.followedBy("!"), list);
+
+    String input = "(1),".repeat(149_999) + "(1)";
+    assertThat(parser.parse(input)).hasSize(150_000);
+  }
+
+  @Test public void define_largeTwoPassBacktrackThenLinearContinuation_succeeds() {
+    Parser<String> item = define(body -> body.between("(", ")").or(digits()));
+    Parser<List<String>> list = item.atLeastOnceDelimitedBy(",");
+    Parser<List<String>> firstSection = anyOf(list.followedBy("!"), list);
+    Parser<List<String>> parser =
+        sequence(firstSection.followedBy(";"), list, (a, b) -> concat(a.stream(), b.stream()).toList());
+
+    String input = "(1),".repeat(149_999) + "(1);" + "(1),".repeat(1_999) + "(1)";
+    assertThat(parser.parse(input)).hasSize(152_000);
+  }
+
+  @Test public void define_largeTwoPassBacktrack_streamingReader_succeeds() {
+    Parser<String> item = define(body -> body.between("(", ")").or(digits()));
+    Parser<List<String>> list = item.atLeastOnceDelimitedBy(",");
+    Parser<List<String>> record = anyOf(list.followedBy("!"), list).followedBy(";");
+
+    String chunk = "(1),".repeat(119_999) + "(1);";
+    List<Integer> sizes =
+        record.parseToStream(new StringReader(chunk + chunk)).map(List::size).toList();
+    assertThat(sizes).containsExactly(120_000, 120_000).inOrder();
+  }
+
+  @Test(timeout = 500)
+  public void define_largeFailedBranchThenExponentialBacktrack_failsFast() {
+    Parser<String> linearItem = define(body -> body.between("(", ")").or(digits()));
+    Parser<List<String>> largeBranch = linearItem.atLeastOnceDelimitedBy(",").followedBy("!");
+    Parser<String> expExpr = define(
+        body -> anyOf(
+            body.between("(", ")").followedBy("."),
+            body.between("(", ")"),
+            digits()));
+    Parser<List<String>> fallbackBranch =
+        expExpr.followedBy(",").then(linearItem.atLeastOnceDelimitedBy(","));
+    Parser<List<String>> parser = anyOf(largeBranch, fallbackBranch);
+
+    String input = "(".repeat(50) + "1" + ")".repeat(50) + "," + "(1),".repeat(50_000) + "(1)";
+    ParseException thrown = assertThrows(ParseException.class, () -> parser.parse(input));
+    assertThat(thrown).hasMessageThat().contains("at 1:");
+    assertThat(thrown).hasMessageThat().contains("excessive backtracking");
+    assertThat(thrown.getSourceIndex()).isAtLeast(1);
+    assertThat(thrown.getSourceIndex()).isAtMost(50);
+  }
+
+  @Test(timeout = 500)
   public void define_repeatedNearLimitBacktrackingChunks_tripsTokenBucket() {
     Parser<String> expr = define(
         body -> anyOf(
@@ -7562,7 +7614,7 @@ public class ParserTest {
     assertThat(thrown.getSourceIndex()).isAtLeast(chunk.length() + 1);
   }
 
-  @Test(timeout = 2000)
+  @Test(timeout = 500)
   public void define_reusableAfterBacktrackingFailure() {
     Parser<String> parser = define(
         body -> anyOf(
