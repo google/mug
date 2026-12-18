@@ -30,7 +30,25 @@ import java.util.regex.Pattern;
 
 /** An abstraction over sequentially read characters. */
 abstract class CharInput {
+  private static final int MAX_BACKTRACK_BUDGET = 100_000;
+
   int nestingLevel = 0;
+  private int maxRuleStart = -1;
+  private int backtrackBudget = MAX_BACKTRACK_BUDGET;
+
+  /**
+   * Consumes one unit from the per-parse backtracking budget, refilling up to {@link
+   * #MAX_BACKTRACK_BUDGET} whenever {@code start} advances past {@code maxRuleStart}. Returns
+   * {@code false} when the budget is exhausted.
+   */
+  final boolean potentiallyBacktrackAt(int start, int budgetPerChar) {
+    if (start > maxRuleStart) {
+      long refill = ((long) start - maxRuleStart) * budgetPerChar;
+      backtrackBudget = (int) Math.min(MAX_BACKTRACK_BUDGET, backtrackBudget + refill);
+      maxRuleStart = start;
+    }
+    return --backtrackBudget >= 0;
+  }
 
   /**
    * Reads the character at {@code index}, or returns -1 if {@code index} is at or past EOF.

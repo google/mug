@@ -2627,6 +2627,14 @@ public abstract non-sealed class Parser<T> implements Production<T> {
                   "at %s: max recursion depth (%s) exceeded:%s",
                   input.sourcePosition(start), maxRecursionDepth, new Snippet(input, start)));
         }
+        if (!input.potentiallyBacktrackAt(start, Math.max(100, maxRecursionDepth))) {
+          throw new ParseException(
+              start,
+              String.format(
+                  "at %s: excessive backtracking detected (consider factoring out common prefixes"
+                      + " in anyOf()/or()):%s",
+                  input.sourcePosition(start), new Snippet(input, start)));
+        }
         return p.skipAndMatch(preskipper, innerSkipper, input, start, context);
       } finally {
         --input.nestingLevel;

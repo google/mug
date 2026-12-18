@@ -7489,6 +7489,93 @@ public class ParserTest {
     assertThat(thrown.getSourceIndex()).isEqualTo(1);
   }
 
+  @Test(timeout = 500)
+  public void define_exponentialBacktracking_failsFast() {
+    Parser<String> parser = define(
+        body -> anyOf(
+            body.between("(", ")").followedBy("."),
+            body.between("(", ")"),
+            digits()));
+
+    String input = "(".repeat(50) + "1" + ")".repeat(50);
+    ParseException thrown = assertThrows(ParseException.class, () -> parser.parse(input));
+    assertThat(thrown).hasMessageThat().contains("at 1:");
+    assertThat(thrown).hasMessageThat().contains("excessive backtracking");
+    assertThat(thrown.getSourceIndex()).isAtLeast(1);
+    assertThat(thrown.getSourceIndex()).isAtMost(50);
+  }
+
+  @Test(timeout = 2000)
+  public void define_exponentialBacktrackingAfterLongPrefix_failsFast() {
+    Parser<String> expr = define(
+        body -> anyOf(
+            body.between("(", ")").followedBy("."),
+            body.between("(", ")"),
+            digits()));
+    Parser<List<String>> list = expr.atLeastOnceDelimitedBy(",");
+
+    String input = "(1),".repeat(10_000) + "(".repeat(50) + "1" + ")".repeat(50);
+    ParseException thrown = assertThrows(ParseException.class, () -> list.parse(input));
+    assertThat(thrown).hasMessageThat().contains("excessive backtracking");
+    assertThat(thrown.getSourceIndex()).isAtLeast(40_000);
+  }
+
+  @Test(timeout = 2000)
+  public void define_alternatingIndicesExponentialBacktracking_failsFast() {
+    Parser<String> parser = define(
+        body -> anyOf(
+            string("a").then(body),
+            string("aa").then(body),
+            string("b")));
+
+    String input = "a".repeat(50) + "!";
+    ParseException thrown = assertThrows(ParseException.class, () -> parser.parse(input));
+    assertThat(thrown).hasMessageThat().contains("at 1:");
+    assertThat(thrown).hasMessageThat().contains("excessive backtracking");
+  }
+
+  @Test public void define_largeLinearInput_doesNotTriggerBacktrackingLimit() {
+    Parser<String> expr = define(body -> body.between("(", ")").or(digits()));
+    Parser<List<String>> list = expr.atLeastOnceDelimitedBy(",");
+
+    String input = "(1),".repeat(149_999) + "(1)";
+    assertThat(list.parse(input)).hasSize(150_000);
+  }
+
+  @Test(timeout = 2000)
+  public void define_repeatedNearLimitBacktrackingChunks_tripsTokenBucket() {
+    Parser<String> expr = define(
+        body -> anyOf(
+            body.between("(", ")").followedBy("."),
+            body.between("(", ")"),
+            digits()));
+    Parser<List<String>> list = expr.atLeastOnceDelimitedBy(",");
+
+    // Depth 15 makes 2^16 - 2 = 65,534 Rule entries (< 100K budget), so a single chunk succeeds.
+    String chunk = "(".repeat(15) + "1" + ")".repeat(15);
+    assertThat(expr.parse(chunk)).isEqualTo("1");
+
+    // Two back-to-back chunks advance by only 32 chars (+3,200 refill), so the second chunk trips.
+    ParseException thrown = assertThrows(ParseException.class, () -> list.parse(chunk + "," + chunk));
+    assertThat(thrown).hasMessageThat().contains("at 1:");
+    assertThat(thrown).hasMessageThat().contains("excessive backtracking");
+    assertThat(thrown.getSourceIndex()).isAtLeast(chunk.length() + 1);
+  }
+
+  @Test(timeout = 2000)
+  public void define_reusableAfterBacktrackingFailure() {
+    Parser<String> parser = define(
+        body -> anyOf(
+            body.between("(", ")").followedBy("."),
+            body.between("(", ")"),
+            digits()));
+
+    String pathological = "(".repeat(50) + "1" + ")".repeat(50);
+    assertThrows(ParseException.class, () -> parser.parse(pathological));
+    assertThat(parser.parse("((1)).")).isEqualTo("1");
+    assertThat(parser.parse("((42))")).isEqualTo("42");
+  }
+
   @Test public void rule_mutuallyRecursiveGrammar() {
     Parser.Rule<String> expr = new Parser.Rule<>();
     Parser.Rule<String> type = new Parser.Rule<>();
