@@ -32,13 +32,12 @@ import java.util.regex.Pattern;
 
 /** An abstraction over sequentially read characters. */
 abstract class CharInput {
-  private static final int MAX_BACKTRACK_BUDGET = 100_000;
-  private static final int MAX_VISITS_PER_INDEX = 100;
+  private static final int MAX_BACKTRACKING_BUDGET = 100_000;
 
   int nestingLevel = 0;
   private int maxRuleStart = -1;
-  private int backtrackBudget = MAX_BACKTRACK_BUDGET;
-  private Map<Integer, int[]> backtrackVisits;
+  private int backtrackingBudget = MAX_BACKTRACKING_BUDGET;
+  private Map<Integer, int[]> backtrackingCounts;
 
   /**
    * Checks whether entering a recursive {@link Parser.Rule} at {@code start} is within the
@@ -46,22 +45,23 @@ abstract class CharInput {
    * to per-index visit counting only once the bucket is depleted.
    */
   final boolean potentiallyBacktrackAt(int start) {
+    int reentryLimitPerIndex = 100;
     if (start > maxRuleStart) {
-      long refill = ((long) start - maxRuleStart) * MAX_VISITS_PER_INDEX;
-      backtrackBudget = (int) Math.min(MAX_BACKTRACK_BUDGET, backtrackBudget + refill);
+      long refill = ((long) start - maxRuleStart) * reentryLimitPerIndex;
+      backtrackingBudget = (int) Math.min(MAX_BACKTRACKING_BUDGET, backtrackingBudget + refill);
       maxRuleStart = start;
-      if (backtrackBudget == MAX_BACKTRACK_BUDGET) {
-        backtrackVisits = null;
+      if (backtrackingBudget == MAX_BACKTRACKING_BUDGET) {
+        backtrackingCounts = null;
       }
     }
-    if (backtrackBudget > 0) {
-      --backtrackBudget;
+    if (backtrackingBudget > 0) {
+      --backtrackingBudget;
       return true;
     }
-    if (backtrackVisits == null) {
-      backtrackVisits = new HashMap<>();
+    if (backtrackingCounts == null) {
+      backtrackingCounts = new HashMap<>();
     }
-    return ++backtrackVisits.computeIfAbsent(start, k -> new int[1])[0] <= MAX_VISITS_PER_INDEX;
+    return ++backtrackingCounts.computeIfAbsent(start, k -> new int[1])[0] <= reentryLimitPerIndex;
   }
 
   /**
@@ -127,7 +127,7 @@ abstract class CharInput {
 
   /** characters before {@code checkpointIndex} are no longer needed. */
   final void markCheckpoint(int checkpointIndex) {
-    backtrackVisits = null;
+    backtrackingCounts = null;
     compact(checkpointIndex);
   }
 
