@@ -86,7 +86,9 @@ import java.util.stream.Stream;
  *
  * <p>For simplicity, {@link #or or()} and {@link #anyOf anyOf()} will always backtrack upon
  * failure. But it's more efficient to factor out common left prefix. For example instead of {@code
- * anyOf(expr.followedBy(";"), expr)}, use {@code expr.optionallyFollowedBy(";")} instead.
+ * anyOf(expr.followedBy(";"), expr)}, use {@code expr.optionallyFollowedBy(";")} instead. To guard
+ * against catastrophic exponential backtracking in recursive grammars, {@link Rule} throws {@link
+ * ParseException} if excessive repeated backtracking is detected at an input position.
  */
 @ThreadSafe
 public abstract non-sealed class Parser<T> implements Production<T> {
@@ -2548,6 +2550,9 @@ public abstract non-sealed class Parser<T> implements Production<T> {
    *             .map(nums -> nums.stream().mapToInt(n -> n).sum()));
    * }</pre>
    *
+   * <p>Like {@link Rule}, throws {@link ParseException} if the maximum recursion depth is exceeded
+   * or excessive repeated backtracking is detected.
+   *
    * @since 9.4
    */
   public static <T> Parser<T> define(
@@ -2578,6 +2583,10 @@ public abstract non-sealed class Parser<T> implements Production<T> {
    * <p>To prevent StackOverflowError, rules enforce a maximum recursion depth limit. The recursion
    * depth is tracked globally per parse operation across all recursive rules on the call stack.
    * Each rule enforces its own limit against this global depth.
+   *
+   * <p>To guard against exponential backtracking caused by unfactored common prefixes in recursive
+   * grammars, rules also track backtracking per parse operation and throw {@link ParseException}
+   * when excessive repeated backtracking is detected at an input position.
    */
   @ThreadSafe
   public static final class Rule<T> extends Parser<T> {
@@ -2627,7 +2636,7 @@ public abstract non-sealed class Parser<T> implements Production<T> {
                   "at %s: max recursion depth (%s) exceeded:%s",
                   input.sourcePosition(start), maxRecursionDepth, new Snippet(input, start)));
         }
-        if (!input.potentiallyBacktrackAt(start, maxRecursionDepth)) {
+        if (!input.potentiallyBacktrackAt(start)) {
           throw new ParseException(
               start,
               String.format(

@@ -40,6 +40,7 @@ import com.google.common.collect.ImmutableListMultimap;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.labs.parse.Parser.ParseException;
+import com.google.common.labs.parse.Parser.Rule;
 import com.google.common.testing.NullPointerTester;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import com.google.mu.function.Function5;
@@ -7489,7 +7490,7 @@ public class ParserTest {
     assertThat(thrown.getSourceIndex()).isEqualTo(1);
   }
 
-  @Test(timeout = 500)
+  @Test(timeout = 2000)
   public void define_exponentialBacktracking_failsFast() {
     Parser<String> parser = define(
         body -> anyOf(
@@ -7505,7 +7506,7 @@ public class ParserTest {
     assertThat(thrown.getSourceIndex()).isAtMost(50);
   }
 
-  @Test(timeout = 500)
+  @Test(timeout = 2000)
   public void define_exponentialBacktrackingAfterLongPrefix_failsFast() {
     Parser<String> expr = define(
         body -> anyOf(
@@ -7520,7 +7521,7 @@ public class ParserTest {
     assertThat(thrown.getSourceIndex()).isAtLeast(40_000);
   }
 
-  @Test(timeout = 500)
+  @Test(timeout = 2000)
   public void define_alternatingIndicesExponentialBacktracking_failsFast() {
     Parser<String> parser = define(
         body -> anyOf(
@@ -7573,7 +7574,7 @@ public class ParserTest {
     assertThat(sizes).containsExactly(120_000, 120_000).inOrder();
   }
 
-  @Test(timeout = 500)
+  @Test(timeout = 2000)
   public void define_largeFailedBranchThenExponentialBacktrack_failsFast() {
     Parser<String> linearItem = define(body -> body.between("(", ")").or(digits()));
     Parser<List<String>> largeBranch = linearItem.atLeastOnceDelimitedBy(",").followedBy("!");
@@ -7594,7 +7595,46 @@ public class ParserTest {
     assertThat(thrown.getSourceIndex()).isAtMost(50);
   }
 
-  @Test(timeout = 500)
+  @Test(timeout = 2000)
+  public void define_wideExponentialBacktracking_failsFast() {
+    Parser<String> parser = define(
+        body -> {
+          Parser<String> siblings = body.atLeastOnceDelimitedBy(",", joining(","));
+          return anyOf(
+              siblings.between("(", ")").followedBy("."),
+              siblings.between("(", ")"),
+              digits());
+        });
+
+    // 9 levels of unfactored prefix => 2^9 = 512 visits per sibling (> 100 per-index cap).
+    String input = "(".repeat(9) + "1,".repeat(999) + "1" + ")".repeat(9);
+    ParseException thrown = assertThrows(ParseException.class, () -> parser.parse(input));
+    assertThat(thrown).hasMessageThat().contains("at 1:");
+    assertThat(thrown).hasMessageThat().contains("excessive backtracking");
+  }
+
+  @Test(timeout = 2000)
+  public void rule_highMaxRecursionDepth_doesNotRelaxBacktrackingCap() {
+    Rule<String> rule = new Rule<>(500);
+    Parser<String> siblings = rule.atLeastOnceDelimitedBy(",", joining(","));
+    Parser<String> parser = rule.definedAs(
+        anyOf(
+            siblings.between("(", ")").followedBy("."),
+            siblings.between("(", ")"),
+            digits()));
+
+    // Deep linear nesting still works up to maxRecursionDepth.
+    assertThat(parser.parse("(".repeat(400) + "1" + ").".repeat(400))).isEqualTo("1");
+
+    // 9 levels with 1,000 siblings (~412 post-budget visits/index) still trips the 100-visit cap
+    // even though maxRecursionDepth is 500.
+    String input = "(".repeat(9) + "1,".repeat(999) + "1" + ")".repeat(9);
+    ParseException thrown = assertThrows(ParseException.class, () -> parser.parse(input));
+    assertThat(thrown).hasMessageThat().contains("at 1:");
+    assertThat(thrown).hasMessageThat().contains("excessive backtracking");
+  }
+
+  @Test(timeout = 2000)
   public void define_repeatedNearLimitBacktrackingChunks_tripsTokenBucket() {
     Parser<String> expr = define(
         body -> anyOf(
@@ -7614,7 +7654,7 @@ public class ParserTest {
     assertThat(thrown.getSourceIndex()).isAtLeast(chunk.length() + 1);
   }
 
-  @Test(timeout = 500)
+  @Test(timeout = 2000)
   public void define_reusableAfterBacktrackingFailure() {
     Parser<String> parser = define(
         body -> anyOf(

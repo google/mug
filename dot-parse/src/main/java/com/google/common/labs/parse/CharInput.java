@@ -17,7 +17,6 @@ package com.google.common.labs.parse;
 
 import static com.google.common.labs.parse.Utils.checkArgument;
 import static com.google.mu.util.stream.MoreStreams.iterateOnce;
-import static java.lang.Math.max;
 import static java.util.Objects.requireNonNull;
 
 import com.google.common.labs.regex.RegexPattern;
@@ -34,6 +33,7 @@ import java.util.regex.Pattern;
 /** An abstraction over sequentially read characters. */
 abstract class CharInput {
   private static final int MAX_BACKTRACK_BUDGET = 100_000;
+  private static final int MAX_VISITS_PER_INDEX = 100;
 
   int nestingLevel = 0;
   private int maxRuleStart = -1;
@@ -45,10 +45,9 @@ abstract class CharInput {
    * backtracking budget. Uses a zero-allocation capped token bucket on the fast path, falling back
    * to per-index visit counting only once the bucket is depleted.
    */
-  final boolean potentiallyBacktrackAt(int start, int maxRecursionDepth) {
+  final boolean potentiallyBacktrackAt(int start) {
     if (start > maxRuleStart) {
-      int refillPerChar = max(100, maxRecursionDepth);
-      long refill = ((long) start - maxRuleStart) * refillPerChar;
+      long refill = ((long) start - maxRuleStart) * MAX_VISITS_PER_INDEX;
       backtrackBudget = (int) Math.min(MAX_BACKTRACK_BUDGET, backtrackBudget + refill);
       maxRuleStart = start;
       if (backtrackBudget == MAX_BACKTRACK_BUDGET) {
@@ -62,8 +61,7 @@ abstract class CharInput {
     if (backtrackVisits == null) {
       backtrackVisits = new HashMap<>();
     }
-    int maxVisitsPerIndex = max(1000, maxRecursionDepth);
-    return ++backtrackVisits.computeIfAbsent(start, k -> new int[1])[0] <= maxVisitsPerIndex;
+    return ++backtrackVisits.computeIfAbsent(start, k -> new int[1])[0] <= MAX_VISITS_PER_INDEX;
   }
 
   /**
