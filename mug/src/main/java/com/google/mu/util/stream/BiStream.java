@@ -27,8 +27,6 @@ import static java.util.stream.StreamSupport.intStream;
 import static java.util.stream.StreamSupport.longStream;
 import static java.util.stream.StreamSupport.stream;
 
-import com.google.mu.util.BiOptional;
-import com.google.mu.util.Both;
 import java.util.AbstractMap;
 import java.util.Arrays;
 import java.util.Collection;
@@ -66,6 +64,9 @@ import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
+
+import com.google.mu.util.BiOptional;
+import com.google.mu.util.Both;
 
 /**
  * A class similar to {@link Stream}, but operating over a sequence of pairs of objects.
@@ -168,7 +169,7 @@ public abstract class BiStream<K, V> implements AutoCloseable {
       Function<? super T, ? extends K> classifier,
       Function<? super T, ? extends V> mapper,
       BinaryOperator<V> reducer) {
-    return groupingBy(classifier, Collectors.mapping(mapper, reducingGroupMembers(reducer)));
+    return groupingBy(classifier, mapper, reducingGroupMembers(reducer));
   }
 
   /**
