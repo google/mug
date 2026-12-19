@@ -136,8 +136,4 @@ final class OrParser<T> extends Parser<T> {
     }
     return result;
   }
-
-  @Override public String toString() {
-    return formatAlternatives(getExpectedSymbols());
-  }
 }

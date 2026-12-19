@@ -2647,9 +2647,9 @@ public abstract non-sealed class Parser<T> implements Production<T> {
           throw new ParseException(
               start,
               String.format(
-                  "at %s: excessive backtracking detected%s:%s"
+                  "at %s: excessive backtracking detected while parsing %s:%s"
                       + "\nConsider factoring out common prefixes in anyOf()/or().",
-                  input.sourcePosition(start), backtrackingContext(),
+                  input.sourcePosition(start), this,
                   new Snippet(input, start).toString().stripTrailing()));
         }
         return p.skipAndMatch(preskipper, innerSkipper, input, start, context);
@@ -2658,14 +2658,8 @@ public abstract non-sealed class Parser<T> implements Production<T> {
       }
     }
 
-    private String backtrackingContext() {
-      Set<String> symbols = getExpectedSymbols();
-      if (symbols.isEmpty() || symbols.contains("")) {
-        return "";
-      }
-      return " while parsing " + (symbols.size() == 1
-          ? "<" + symbols.iterator().next() + ">"
-          : formatAlternatives(symbols));
+    @Override public String toString() {
+      return ref.get() == null ? "<undefined>" : super.toString();
     }
 
     /** Define this rule as {@code parser} and returns it. */
@@ -2728,7 +2722,15 @@ public abstract non-sealed class Parser<T> implements Production<T> {
     return getPrefixes();
   }
 
-  static String formatAlternatives(Set<String> symbols) {
+  /** Returns a description of the symbols expected by this parser. */
+  @Override public String toString() {
+    Set<String> symbols = getExpectedSymbols();
+    if (symbols.isEmpty() || symbols.contains("")) {
+      return "<unknown>";
+    }
+    if (symbols.size() == 1) {
+      return "<" + symbols.iterator().next() + ">";
+    }
     Comparator<String> friendlyOrder = comparing((String s) -> {
       if (s.equals("EOF")) return 5;
       char c = s.charAt(0);

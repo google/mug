@@ -3477,6 +3477,20 @@ public class ParserTest {
     assertThat(parser.optional().parse("xyz", i -> {})).isEmpty();
   }
 
+  @Test public void toString_describesExpectedSymbols() {
+    assertThat(digits().toString()).isEqualTo("<digits>");
+    assertThat(digits().as("number").toString()).isEqualTo("<number>");
+    assertThat(string("(").or(digits()).toString()).isEqualTo("one of [digits, (]");
+    assertThat(string("abc").as("").toString()).isEqualTo("<unknown>");
+  }
+
+  @Test public void toString_forwardDeclaredRule() {
+    Rule<String> rule = new Rule<>();
+    assertThat(rule.toString()).isEqualTo("<unknown>");
+    rule.definedAs(digits());
+    assertThat(rule.toString()).isEqualTo("<digits>");
+  }
+
   @Test public void anyOf_noPruning_noOvershadowDueToSingleExpectedSymbol() {
     Parser<String> p1 = string("abc");
     Parser<String> p2 = string("abc").map(x -> x);
@@ -3486,7 +3500,7 @@ public class ParserTest {
         .hasMessageThat()
         .isEqualTo(
             """
-            at 1:1: expecting one of [abc], encountered:
+            at 1:1: expecting <abc>, encountered:
                 xyz
                 ^
             """);
