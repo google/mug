@@ -7680,6 +7680,24 @@ public class ParserTest {
   }
 
   @Test(timeout = 2000)
+  public void parseToStream_backtrackingBudgetResetForEachRecord() {
+    Parser<String> expr = define(
+        body -> anyOf(
+            body.between("(", ")").followedBy("."),
+            body.between("(", ")"),
+            digits()));
+
+    // Each record makes 65,534 Rule entries, within the budget of an independent parse() call.
+    String record = "(".repeat(15) + "1" + ")".repeat(15) + ";";
+    assertThat(expr.followedBy(";").parseToStream(record.repeat(3)))
+        .containsExactly("1", "1", "1")
+        .inOrder();
+    assertThat(expr.followedBy(";").parseToStream(new StringReader(record.repeat(3))))
+        .containsExactly("1", "1", "1")
+        .inOrder();
+  }
+
+  @Test(timeout = 2000)
   public void define_reusableAfterBacktrackingFailure() {
     Parser<String> parser = define(
         body -> anyOf(
