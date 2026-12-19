@@ -2649,7 +2649,7 @@ public abstract non-sealed class Parser<T> implements Production<T> {
               String.format(
                   "at %s: excessive backtracking detected while parsing %s:%s"
                       + "\nConsider factoring out common prefixes in anyOf()/or().",
-                  input.sourcePosition(start), this,
+                  input.sourcePosition(start), p,
                   new Snippet(input, start).toString().stripTrailing()));
         }
         return p.skipAndMatch(preskipper, innerSkipper, input, start, context);
