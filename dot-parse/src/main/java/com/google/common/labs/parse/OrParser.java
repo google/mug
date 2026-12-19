@@ -56,7 +56,7 @@ final class OrParser<T> extends Parser<T> {
     if (prefixTree != null) {
       candidates = prefixTree.pruneByPrefix(input, start);
       if (candidates.isEmpty()) {
-        return context.expectingInternal(this, start);
+        return context.expecting(this, start);
       }
     }
     MatchResult.Failure<T> farthestFailure = null;
@@ -72,7 +72,7 @@ final class OrParser<T> extends Parser<T> {
       }
     }
     return farthestFailure.frontier() == start
-        ? context.expectingInternal(this, start)
+        ? context.expecting(this, start)
         : farthestFailure;
   }
 
