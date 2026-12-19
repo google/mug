@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
 /** An abstraction over sequentially read characters. */
 abstract class CharInput {
   int nestingLevel = 0;
-  BacktrackingState backtracking = new BacktrackingState();
+  BacktrackingFuse backtracking = new BacktrackingFuse();
 
   /**
    * Reads the character at {@code index}, or returns -1 if {@code index} is at or past EOF.
@@ -98,7 +98,7 @@ abstract class CharInput {
 
   /** characters before {@code checkpointIndex} are no longer needed. */
   void markCheckpoint(int checkpointIndex) {
-    backtracking = new BacktrackingState();
+    backtracking = new BacktrackingFuse();
   }
 
   /**
@@ -358,8 +358,8 @@ abstract class CharInput {
     };
   }
 
-  /** Tracks the backtracking of recursive {@link Parser.Rule}s during a parse. */
-  static final class BacktrackingState {
+  /** A fuse that will blow at excessive backtracking from recursive {@link Parser.Rule}s. */
+  static final class BacktrackingFuse {
     private static final int MAX_BUDGET = 100_000;
 
     private int indexWatermark = -1;
@@ -371,7 +371,7 @@ abstract class CharInput {
      * backtracking budget. Uses a zero-allocation capped token bucket on the fast path, falling
      * back to per-index visit counting only once the bucket is depleted.
      */
-    boolean canBacktrackAt(int index) {
+    boolean blowsAt(int index) {
       int reentryLimitPerIndex = 100;
       if (index > indexWatermark) {
         long refill = ((long) index - indexWatermark) * reentryLimitPerIndex;
@@ -383,12 +383,12 @@ abstract class CharInput {
       }
       if (budget > 0) {
         --budget;
-        return true;
+        return false;
       }
       if (counts == null) {
         counts = new HashMap<>();
       }
-      return ++counts.computeIfAbsent(index, k -> new int[1])[0] <= reentryLimitPerIndex;
+      return ++counts.computeIfAbsent(index, k -> new int[1])[0] > reentryLimitPerIndex;
     }
   }
 }
