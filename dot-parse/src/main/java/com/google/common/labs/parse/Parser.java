@@ -2658,10 +2658,6 @@ public abstract non-sealed class Parser<T> implements Production<T> {
       }
     }
 
-    @Override public String toString() {
-      return ref.get() == null ? "<undefined>" : super.toString();
-    }
-
     /** Define this rule as {@code parser} and returns it. */
     public <S extends T> Parser<S> definedAs(Parser<S> parser) {
       requireNonNull(parser);
@@ -2724,7 +2720,12 @@ public abstract non-sealed class Parser<T> implements Production<T> {
 
   /** Returns a description of the symbols expected by this parser. */
   @Override public String toString() {
-    Set<String> symbols = getExpectedSymbols();
+    Set<String> symbols;
+    try {
+      symbols = getExpectedSymbols();
+    } catch (NullPointerException e) { // a forward-declared Rule isn't defined yet
+      return "<undefined>";
+    }
     if (symbols.isEmpty() || symbols.contains("")) {
       return "<unknown>";
     }

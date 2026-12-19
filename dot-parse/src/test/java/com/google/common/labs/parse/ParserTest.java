@@ -3491,6 +3491,14 @@ public class ParserTest {
     assertThat(rule.toString()).isEqualTo("<digits>");
   }
 
+  @Test public void toString_derivedFromForwardDeclaredRule() {
+    Rule<String> rule = new Rule<>();
+    Parser<String> derived = rule.followedBy("!");
+    assertThat(derived.toString()).isEqualTo("<undefined>");
+    rule.definedAs(digits());
+    assertThat(derived.toString()).isEqualTo("<digits>");
+  }
+
   @Test public void anyOf_noPruning_noOvershadowDueToSingleExpectedSymbol() {
     Parser<String> p1 = string("abc");
     Parser<String> p2 = string("abc").map(x -> x);
