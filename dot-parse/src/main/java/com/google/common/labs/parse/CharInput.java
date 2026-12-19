@@ -97,12 +97,9 @@ abstract class CharInput {
   abstract void appendTo(StringBuilder builder, int fromIndex, int untilIndex);
 
   /** characters before {@code checkpointIndex} are no longer needed. */
-  final void markCheckpoint(int checkpointIndex) {
+  void markCheckpoint(int checkpointIndex) {
     backtracking.reset();
-    compact(checkpointIndex);
   }
-
-  void compact(int checkpointIndex) {}
 
   /**
    * Skips consecutive characters starting from {@code fromIndex} matching {@code condition} and
@@ -317,7 +314,8 @@ abstract class CharInput {
         builder.append(chars, toPhysicalIndex(fromIndex), toPhysicalIndex(untilIndex));
       }
 
-      @Override void compact(int checkpointIndex) {
+      @Override void markCheckpoint(int checkpointIndex) {
+        super.markCheckpoint(checkpointIndex);
         int unused = checkpointIndex - garbageCharCount;
         if (unused > compactionThreshold) {
           chars.delete(0, unused);
