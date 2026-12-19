@@ -44,7 +44,7 @@ abstract class CharInput {
    * backtracking budget. Uses a zero-allocation capped token bucket on the fast path, falling back
    * to per-index visit counting only once the bucket is depleted.
    */
-  final boolean potentiallyBacktrackAt(int index) {
+  final boolean canBacktrackAt(int index) {
     int reentryLimitPerIndex = 100;
     if (index > backtrackingIndexWatermark) {
       long refill = ((long) index - backtrackingIndexWatermark) * reentryLimitPerIndex;
