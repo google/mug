@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
 /** An abstraction over sequentially read characters. */
 abstract class CharInput {
   int nestingLevel = 0;
-  BacktrackingFuse backtracking = new BacktrackingFuse();
+  BacktrackingFuse backtrackingFuse = new BacktrackingFuse();
 
   /**
    * Reads the character at {@code index}, or returns -1 if {@code index} is at or past EOF.
@@ -98,7 +98,7 @@ abstract class CharInput {
 
   /** characters before {@code checkpointIndex} are no longer needed. */
   void markCheckpoint(int checkpointIndex) {
-    backtracking = new BacktrackingFuse();
+    backtrackingFuse = new BacktrackingFuse();
   }
 
   /**
@@ -366,11 +366,10 @@ abstract class CharInput {
     private int budget = MAX_BUDGET;
     private Map<Integer, int[]> counts;
 
-    /**
-     * Checks whether entering a recursive {@link Parser.Rule} at {@code index} is within the
-     * backtracking budget. Uses a zero-allocation capped token bucket on the fast path, falling
-     * back to per-index visit counting only once the bucket is depleted.
-     */
+    /// Records a [Parser.Rule] entry at `index` and returns true if it trips the fuse.
+    ///
+    /// Entries are paid from a budget that refills as rules start further into the input. With the
+    /// budget used up, entries are counted per index instead.
     boolean blowsAt(int index) {
       int reentryLimitPerIndex = 100;
       if (index > indexWatermark) {

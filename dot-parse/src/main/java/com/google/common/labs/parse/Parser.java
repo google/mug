@@ -2643,7 +2643,7 @@ public abstract non-sealed class Parser<T> implements Production<T> {
                   "at %s: max recursion depth (%s) exceeded:%s",
                   input.sourcePosition(start), maxRecursionDepth, new Snippet(input, start)));
         }
-        if (input.backtracking.blowsAt(start)) {
+        if (input.backtrackingFuse.blowsAt(start)) {
           throw new ParseException(
               start,
               String.format(
