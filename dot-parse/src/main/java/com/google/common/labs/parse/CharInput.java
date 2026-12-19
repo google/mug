@@ -40,7 +40,7 @@ abstract class CharInput {
   private Map<Integer, int[]> backtrackingCounts;
 
   /**
-   * Checks whether entering a recursive {@link Parser.Rule} at {@code start} is within the
+   * Checks whether entering a recursive {@link Parser.Rule} at {@code index} is within the
    * backtracking budget. Uses a zero-allocation capped token bucket on the fast path, falling back
    * to per-index visit counting only once the bucket is depleted.
    */
