@@ -172,6 +172,28 @@ public abstract class BiStream<K, V> implements AutoCloseable {
   }
 
   /**
+   * Returns a {@code Collector} that groups the input elements by {@code classifier}, applies
+   * {@code mapper} to each element and collects the mapped values in each group using
+   * {@code groupCollector}.
+   *
+   * <pre>{@code
+   * BiStream<State, List<Money>> incomesByState = households.stream()
+   *     .collect(groupingBy(Household::state, Household::income, toList()));
+   * }</pre>
+   *
+   * <p>Entries are collected in encounter order. Null keys are not allowed.
+   *
+   * @since 11.5
+   */
+  public static <T, K, V, G> Collector<T, ?, BiStream<K, G>> groupingBy(
+      Function<? super T, ? extends K> classifier,
+      Function<? super T, ? extends V> mapper,
+      Collector<? super V, ?, G> groupCollector) {
+    requireNonNull(mapper);
+    return groupingBy(classifier, Collectors.mapping(mapper, groupCollector));
+  }
+
+  /**
    * Returns a {@code Collector} that groups the input elements by {@code classifier} and collects
    * the values mapping to the same key into a {@link List}. Similar but different from {@link
    * Collectors#groupingBy(Function)}, this method collects the groups into {@link BiStream}

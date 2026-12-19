@@ -847,6 +847,19 @@ public class BiStreamTest {
         .inOrder();
   }
 
+  @Test public void testGroupingBy_withMapperAndCollector_empty() {
+    Stream<String> inputs = Stream.empty();
+    assertKeyValues(inputs.collect(BiStream.groupingBy(s -> s.charAt(0), String::length, toList())))
+        .isEmpty();
+  }
+
+  @Test public void testGroupingBy_withMapperAndCollector_preservesEncounterOrder() {
+    Map<Character, List<Integer>> groups = Stream.of("foo", "blah", "feed", "bar")
+        .collect(BiStream.groupingBy(s -> s.charAt(0), String::length, toList()))
+        .toMap();
+    assertThat(groups).containsExactly('f', asList(3, 4), 'b', asList(4, 3)).inOrder();
+  }
+
   @Test public void testGroupingByEach_withCollector() {
     Map<Character, Long> groups = Stream.of("dog", "food", "fog")
         .collect(groupingByEach(s -> charactersOf(s), Collectors.counting()))
