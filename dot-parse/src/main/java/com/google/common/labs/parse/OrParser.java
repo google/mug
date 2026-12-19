@@ -145,6 +145,10 @@ final class OrParser<T> extends Parser<T> {
   }
 
   @Override public String toString() {
+    return formatAlternatives(getExpectedSymbols());
+  }
+
+  static String formatAlternatives(Set<String> symbols) {
     Comparator<String> friendlyOrder = comparing((String s) -> {
       if (s.equals("EOF")) return 5;
       char c = s.charAt(0);
@@ -153,7 +157,7 @@ final class OrParser<T> extends Parser<T> {
       if (isDigit(c)) return 3;
       return 4;
     });
-    return getExpectedSymbols().stream()
+    return symbols.stream()
         .sorted(friendlyOrder.thenComparing(naturalOrder()))
         .map(s -> s.equals(",") ? "comma (,)" : s)
         .collect(Joiner.on(", ").between("one of [", "]"));

@@ -7500,10 +7500,9 @@ public class ParserTest {
 
     String input = "(".repeat(50) + "1" + ")".repeat(50);
     ParseException thrown = assertThrows(ParseException.class, () -> parser.parse(input));
-    assertThat(thrown).hasMessageThat().contains("at 1:");
-    assertThat(thrown).hasMessageThat().contains("excessive backtracking");
-    assertThat(thrown.getSourceIndex()).isAtLeast(1);
-    assertThat(thrown.getSourceIndex()).isAtMost(50);
+    assertThat(thrown).hasMessageThat()
+        .startsWith("at 1:51: excessive backtracking detected while parsing one of [digits, (]");
+    assertThat(thrown.getSourceIndex()).isEqualTo(50);
   }
 
   @Test(timeout = 2000)
@@ -7660,10 +7659,12 @@ public class ParserTest {
         body -> anyOf(
             body.between("(", ")").followedBy("."),
             body.between("(", ")"),
-            digits()));
+            digits()).as("expression"));
 
     String pathological = "(".repeat(50) + "1" + ")".repeat(50);
-    assertThrows(ParseException.class, () -> parser.parse(pathological));
+    ParseException thrown = assertThrows(ParseException.class, () -> parser.parse(pathological));
+    assertThat(thrown).hasMessageThat()
+        .startsWith("at 1:51: excessive backtracking detected while parsing <expression>");
     assertThat(parser.parse("((1)).")).isEqualTo("1");
     assertThat(parser.parse("((42))")).isEqualTo("42");
   }

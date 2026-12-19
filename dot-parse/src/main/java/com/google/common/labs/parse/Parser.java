@@ -2640,14 +2640,24 @@ public abstract non-sealed class Parser<T> implements Production<T> {
           throw new ParseException(
               start,
               String.format(
-                  "at %s: excessive backtracking detected (consider factoring out common prefixes"
-                      + " in anyOf()/or()):%s",
-                  input.sourcePosition(start), new Snippet(input, start)));
+                  "at %s: excessive backtracking detected%s."
+                      + "\nConsider factoring out common prefixes in anyOf()/or():%s",
+                  input.sourcePosition(start), backtrackingContext(), new Snippet(input, start)));
         }
         return p.skipAndMatch(preskipper, innerSkipper, input, start, context);
       } finally {
         --input.nestingLevel;
       }
+    }
+
+    private String backtrackingContext() {
+      Set<String> symbols = getExpectedSymbols();
+      if (symbols.isEmpty() || symbols.contains("")) {
+        return "";
+      }
+      return " while parsing " + (symbols.size() == 1
+          ? "<" + symbols.iterator().next() + ">"
+          : OrParser.formatAlternatives(symbols));
     }
 
     /** Define this rule as {@code parser} and returns it. */
