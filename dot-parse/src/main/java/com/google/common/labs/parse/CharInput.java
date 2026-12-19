@@ -32,37 +32,8 @@ import java.util.regex.Pattern;
 
 /** An abstraction over sequentially read characters. */
 abstract class CharInput {
-  private static final int MAX_BACKTRACKING_BUDGET = 100_000;
-
   int nestingLevel = 0;
-  private int backtrackingIndexWatermark = -1;
-  private int backtrackingBudget = MAX_BACKTRACKING_BUDGET;
-  private Map<Integer, int[]> backtrackingCounts;
-
-  /**
-   * Checks whether entering a recursive {@link Parser.Rule} at {@code index} is within the
-   * backtracking budget. Uses a zero-allocation capped token bucket on the fast path, falling back
-   * to per-index visit counting only once the bucket is depleted.
-   */
-  final boolean canBacktrackAt(int index) {
-    int reentryLimitPerIndex = 100;
-    if (index > backtrackingIndexWatermark) {
-      long refill = ((long) index - backtrackingIndexWatermark) * reentryLimitPerIndex;
-      backtrackingBudget = (int) Math.min(MAX_BACKTRACKING_BUDGET, backtrackingBudget + refill);
-      backtrackingIndexWatermark = index;
-      if (backtrackingBudget == MAX_BACKTRACKING_BUDGET) {
-        backtrackingCounts = null;
-      }
-    }
-    if (backtrackingBudget > 0) {
-      --backtrackingBudget;
-      return true;
-    }
-    if (backtrackingCounts == null) {
-      backtrackingCounts = new HashMap<>();
-    }
-    return ++backtrackingCounts.computeIfAbsent(index, k -> new int[1])[0] <= reentryLimitPerIndex;
-  }
+  final BacktrackingState backtracking = new BacktrackingState();
 
   /**
    * Reads the character at {@code index}, or returns -1 if {@code index} is at or past EOF.
@@ -127,9 +98,7 @@ abstract class CharInput {
 
   /** characters before {@code checkpointIndex} are no longer needed. */
   final void markCheckpoint(int checkpointIndex) {
-    backtrackingIndexWatermark = -1;
-    backtrackingBudget = MAX_BACKTRACKING_BUDGET;
-    backtrackingCounts = null;
+    backtracking.reset();
     compact(checkpointIndex);
   }
 
@@ -389,5 +358,50 @@ abstract class CharInput {
         }
       }
     };
+  }
+
+  /** Tracks the backtracking of recursive {@link Parser.Rule}s during a parse. */
+  static final class BacktrackingState {
+    private static final int MAX_BUDGET = 100_000;
+
+    private int indexWatermark;
+    private int budget;
+    private Map<Integer, int[]> counts;
+
+    BacktrackingState() {
+      reset();
+    }
+
+    /**
+     * Checks whether entering a recursive {@link Parser.Rule} at {@code index} is within the
+     * backtracking budget. Uses a zero-allocation capped token bucket on the fast path, falling
+     * back to per-index visit counting only once the bucket is depleted.
+     */
+    boolean canBacktrackAt(int index) {
+      int reentryLimitPerIndex = 100;
+      if (index > indexWatermark) {
+        long refill = ((long) index - indexWatermark) * reentryLimitPerIndex;
+        budget = (int) Math.min(MAX_BUDGET, budget + refill);
+        indexWatermark = index;
+        if (budget == MAX_BUDGET) {
+          counts = null;
+        }
+      }
+      if (budget > 0) {
+        --budget;
+        return true;
+      }
+      if (counts == null) {
+        counts = new HashMap<>();
+      }
+      return ++counts.computeIfAbsent(index, k -> new int[1])[0] <= reentryLimitPerIndex;
+    }
+
+    /** Restores the initial state, as if for an independent parse. */
+    void reset() {
+      indexWatermark = -1;
+      budget = MAX_BUDGET;
+      counts = null;
+    }
   }
 }
