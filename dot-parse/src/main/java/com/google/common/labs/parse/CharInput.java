@@ -35,7 +35,7 @@ abstract class CharInput {
   private static final int MAX_BACKTRACKING_BUDGET = 100_000;
 
   int nestingLevel = 0;
-  private int maxRuleStart = -1;
+  private int backtrackingIndexWatermark = -1;
   private int backtrackingBudget = MAX_BACKTRACKING_BUDGET;
   private Map<Integer, int[]> backtrackingCounts;
 
@@ -44,12 +44,12 @@ abstract class CharInput {
    * backtracking budget. Uses a zero-allocation capped token bucket on the fast path, falling back
    * to per-index visit counting only once the bucket is depleted.
    */
-  final boolean potentiallyBacktrackAt(int start) {
+  final boolean potentiallyBacktrackAt(int index) {
     int reentryLimitPerIndex = 100;
-    if (start > maxRuleStart) {
-      long refill = ((long) start - maxRuleStart) * reentryLimitPerIndex;
+    if (index > backtrackingIndexWatermark) {
+      long refill = ((long) index - backtrackingIndexWatermark) * reentryLimitPerIndex;
       backtrackingBudget = (int) Math.min(MAX_BACKTRACKING_BUDGET, backtrackingBudget + refill);
-      maxRuleStart = start;
+      backtrackingIndexWatermark = index;
       if (backtrackingBudget == MAX_BACKTRACKING_BUDGET) {
         backtrackingCounts = null;
       }
@@ -61,7 +61,7 @@ abstract class CharInput {
     if (backtrackingCounts == null) {
       backtrackingCounts = new HashMap<>();
     }
-    return ++backtrackingCounts.computeIfAbsent(start, k -> new int[1])[0] <= reentryLimitPerIndex;
+    return ++backtrackingCounts.computeIfAbsent(index, k -> new int[1])[0] <= reentryLimitPerIndex;
   }
 
   /**
