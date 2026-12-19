@@ -7698,6 +7698,24 @@ public class ParserTest {
   }
 
   @Test(timeout = 2000)
+  public void parseToStream_backtrackingProgressResetForEachRecord() {
+    Parser<String> item = define(
+        body -> anyOf(
+            body.between("(", ")").followedBy("."),
+            body.between("(", ")"),
+            digits()));
+    Parser<String> record =
+        anyOf(item.atLeastOnceDelimitedBy(";").followedBy("!").map(List::getLast), item)
+            .followedBy(";");
+
+    // The first record looks ahead through the whole input before falling back to a single item.
+    // The second record should get the same credit for looking ahead as an independent parse().
+    String nested = "(".repeat(8) + "1" + ")".repeat(8);
+    String input = "(1);" + nested + ";" + "(1);".repeat(60_000);
+    assertThat(record.parseToStream(input).limit(2)).containsExactly("1", "1").inOrder();
+  }
+
+  @Test(timeout = 2000)
   public void define_reusableAfterBacktrackingFailure() {
     Parser<String> parser = define(
         body -> anyOf(

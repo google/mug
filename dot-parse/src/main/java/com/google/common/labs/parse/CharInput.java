@@ -127,6 +127,7 @@ abstract class CharInput {
 
   /** characters before {@code checkpointIndex} are no longer needed. */
   final void markCheckpoint(int checkpointIndex) {
+    backtrackingIndexWatermark = -1;
     backtrackingBudget = MAX_BACKTRACKING_BUDGET;
     backtrackingCounts = null;
     compact(checkpointIndex);
