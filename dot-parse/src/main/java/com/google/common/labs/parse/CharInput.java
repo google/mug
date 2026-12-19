@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
 /** An abstraction over sequentially read characters. */
 abstract class CharInput {
   int nestingLevel = 0;
-  final BacktrackingState backtracking = new BacktrackingState();
+  BacktrackingState backtracking = new BacktrackingState();
 
   /**
    * Reads the character at {@code index}, or returns -1 if {@code index} is at or past EOF.
@@ -98,7 +98,7 @@ abstract class CharInput {
 
   /** characters before {@code checkpointIndex} are no longer needed. */
   void markCheckpoint(int checkpointIndex) {
-    backtracking.reset();
+    backtracking = new BacktrackingState();
   }
 
   /**
@@ -362,13 +362,9 @@ abstract class CharInput {
   static final class BacktrackingState {
     private static final int MAX_BUDGET = 100_000;
 
-    private int indexWatermark;
-    private int budget;
+    private int indexWatermark = -1;
+    private int budget = MAX_BUDGET;
     private Map<Integer, int[]> counts;
-
-    BacktrackingState() {
-      reset();
-    }
 
     /**
      * Checks whether entering a recursive {@link Parser.Rule} at {@code index} is within the
@@ -393,13 +389,6 @@ abstract class CharInput {
         counts = new HashMap<>();
       }
       return ++counts.computeIfAbsent(index, k -> new int[1])[0] <= reentryLimitPerIndex;
-    }
-
-    /** Restores the initial state, as if for an independent parse. */
-    void reset() {
-      indexWatermark = -1;
-      budget = MAX_BUDGET;
-      counts = null;
     }
   }
 }
