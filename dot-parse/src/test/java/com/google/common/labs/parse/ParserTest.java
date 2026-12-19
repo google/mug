@@ -3486,7 +3486,7 @@ public class ParserTest {
 
   @Test public void toString_forwardDeclaredRule() {
     Rule<String> rule = new Rule<>();
-    assertThat(rule.toString()).isEqualTo("<unknown>");
+    assertThat(rule.toString()).isEqualTo("<undefined>");
     rule.definedAs(digits());
     assertThat(rule.toString()).isEqualTo("<digits>");
   }
