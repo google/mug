@@ -7501,7 +7501,11 @@ public class ParserTest {
     String input = "(".repeat(50) + "1" + ")".repeat(50);
     ParseException thrown = assertThrows(ParseException.class, () -> parser.parse(input));
     assertThat(thrown).hasMessageThat()
-        .startsWith("at 1:51: excessive backtracking detected while parsing one of [digits, (]");
+        .isEqualTo(
+            "at 1:51: excessive backtracking detected while parsing one of [digits, (]:\n"
+                + "    " + "(".repeat(25) + "1" + ")".repeat(49) + "\n"
+                + "    " + " ".repeat(25) + "^\n"
+                + "Consider factoring out common prefixes in anyOf()/or().");
     assertThat(thrown.getSourceIndex()).isEqualTo(50);
   }
 

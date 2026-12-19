@@ -26,8 +26,13 @@ import static com.google.mu.util.stream.BiCollectors.toMap;
 import static com.google.mu.util.stream.BiStream.biStream;
 import static com.google.mu.util.stream.MoreCollectors.mapping;
 import static com.google.mu.util.stream.MoreStreams.whileNotNull;
+import static java.lang.Character.isDigit;
+import static java.lang.Character.isLowerCase;
+import static java.lang.Character.isUpperCase;
 import static java.util.Arrays.asList;
 import static java.util.Arrays.stream;
+import static java.util.Comparator.comparing;
+import static java.util.Comparator.naturalOrder;
 import static java.util.Comparator.reverseOrder;
 import static java.util.Objects.requireNonNull;
 import static java.util.Objects.requireNonNullElse;
@@ -54,9 +59,11 @@ import com.google.mu.util.Both;
 import com.google.mu.util.CharPredicate;
 import com.google.mu.util.stream.BiCollector;
 import com.google.mu.util.stream.BiStream;
+import com.google.mu.util.stream.Joiner;
 import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.util.AbstractMap;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -2640,9 +2647,10 @@ public abstract non-sealed class Parser<T> implements Production<T> {
           throw new ParseException(
               start,
               String.format(
-                  "at %s: excessive backtracking detected%s."
-                      + "\nConsider factoring out common prefixes in anyOf()/or():%s",
-                  input.sourcePosition(start), backtrackingContext(), new Snippet(input, start)));
+                  "at %s: excessive backtracking detected%s:%s"
+                      + "\nConsider factoring out common prefixes in anyOf()/or().",
+                  input.sourcePosition(start), backtrackingContext(),
+                  new Snippet(input, start).toString().stripTrailing()));
         }
         return p.skipAndMatch(preskipper, innerSkipper, input, start, context);
       } finally {
@@ -2657,7 +2665,7 @@ public abstract non-sealed class Parser<T> implements Production<T> {
       }
       return " while parsing " + (symbols.size() == 1
           ? "<" + symbols.iterator().next() + ">"
-          : OrParser.formatAlternatives(symbols));
+          : formatAlternatives(symbols));
     }
 
     /** Define this rule as {@code parser} and returns it. */
@@ -2718,6 +2726,21 @@ public abstract non-sealed class Parser<T> implements Production<T> {
 
   Set<String> getExpectedSymbols() {
     return getPrefixes();
+  }
+
+  static String formatAlternatives(Set<String> symbols) {
+    Comparator<String> friendlyOrder = comparing((String s) -> {
+      if (s.equals("EOF")) return 5;
+      char c = s.charAt(0);
+      if (isLowerCase(c)) return 1;
+      if (isUpperCase(c)) return 2;
+      if (isDigit(c)) return 3;
+      return 4;
+    });
+    return symbols.stream()
+        .sorted(friendlyOrder.thenComparing(naturalOrder()))
+        .map(s -> s.equals(",") ? "comma (,)" : s)
+        .collect(Joiner.on(", ").between("one of [", "]"));
   }
 
   /**

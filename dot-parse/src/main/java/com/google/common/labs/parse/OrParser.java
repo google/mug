@@ -16,18 +16,11 @@
 package com.google.common.labs.parse;
 
 import static com.google.common.labs.parse.Utils.checkArgument;
-import static java.lang.Character.isDigit;
-import static java.lang.Character.isLowerCase;
-import static java.lang.Character.isUpperCase;
-import static java.util.Comparator.comparing;
-import static java.util.Comparator.naturalOrder;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
 import com.google.errorprone.annotations.concurrent.LazyInit;
 import com.google.mu.collect.ImmutableBitSet;
-import com.google.mu.util.stream.Joiner;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -146,20 +139,5 @@ final class OrParser<T> extends Parser<T> {
 
   @Override public String toString() {
     return formatAlternatives(getExpectedSymbols());
-  }
-
-  static String formatAlternatives(Set<String> symbols) {
-    Comparator<String> friendlyOrder = comparing((String s) -> {
-      if (s.equals("EOF")) return 5;
-      char c = s.charAt(0);
-      if (isLowerCase(c)) return 1;
-      if (isUpperCase(c)) return 2;
-      if (isDigit(c)) return 3;
-      return 4;
-    });
-    return symbols.stream()
-        .sorted(friendlyOrder.thenComparing(naturalOrder()))
-        .map(s -> s.equals(",") ? "comma (,)" : s)
-        .collect(Joiner.on(", ").between("one of [", "]"));
   }
 }
