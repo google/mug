@@ -15,6 +15,7 @@
  *****************************************************************************/
 package com.google.common.labs.parse;
 
+import static com.google.common.labs.parse.ParseError.debugMode;
 import static com.google.common.labs.parse.Utils.checkArgument;
 import static com.google.mu.util.stream.MoreStreams.iterateOnce;
 import static java.util.Objects.requireNonNull;
@@ -360,7 +361,9 @@ abstract class CharInput {
 
   /** A fuse that will blow at excessive backtracking from recursive {@link Parser.Rule}s. */
   static final class BacktrackingFuse {
-    private static final int MAX_BUDGET = 100_000;
+    // In debug mode (usually in tests), count every entry per index, so that poorly factored
+    // grammars are caught on small inputs.
+    private static final int MAX_BUDGET = debugMode() ? 0 : 100_000;
 
     private int indexWatermark = -1;
     private int budget = MAX_BUDGET;

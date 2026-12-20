@@ -71,6 +71,19 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
+        <executions>
+          <!-- Some limits are stricter with assertions enabled. Also test the production limits. -->
+          <execution>
+            <id>assertions-disabled</id>
+            <goals>
+              <goal>test</goal>
+            </goals>
+            <configuration>
+              <enableAssertions>false</enableAssertions>
+              <reportNameSuffix>assertions-disabled</reportNameSuffix>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
     </plugins>
   </build>

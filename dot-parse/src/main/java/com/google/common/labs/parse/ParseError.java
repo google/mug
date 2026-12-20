@@ -13,7 +13,7 @@ final class ParseError extends Error {
   }
 
   @SuppressWarnings("AssignmentExpression")
-  private static boolean debugMode() {
+  static boolean debugMode() {
     boolean debugMode = false;
     assert debugMode = true;
     return debugMode;

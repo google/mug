@@ -34,6 +34,8 @@ import static java.util.stream.Collectors.toList;
 import static java.util.stream.IntStream.range;
 import static java.util.stream.Stream.concat;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assume.assumeFalse;
+import static org.junit.Assume.assumeTrue;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableListMultimap;
@@ -7661,6 +7663,8 @@ public class ParserTest {
 
   @Test(timeout = 2000)
   public void define_repeatedNearLimitBacktrackingChunks_tripsTokenBucket() {
+    // The production budget only applies with assertions disabled.
+    assumeFalse(ParserTest.class.desiredAssertionStatus());
     Parser<String> expr = define(
         body -> anyOf(
             body.between("(", ")").followedBy("."),
@@ -7681,6 +7685,8 @@ public class ParserTest {
 
   @Test(timeout = 2000)
   public void parseToStream_backtrackingBudgetResetForEachRecord() {
+    // The production budget only applies with assertions disabled.
+    assumeFalse(ParserTest.class.desiredAssertionStatus());
     Parser<String> expr = define(
         body -> anyOf(
             body.between("(", ")").followedBy("."),
@@ -7699,6 +7705,8 @@ public class ParserTest {
 
   @Test(timeout = 2000)
   public void parseToStream_backtrackingProgressResetForEachRecord() {
+    // The production budget only applies with assertions disabled.
+    assumeFalse(ParserTest.class.desiredAssertionStatus());
     Parser<String> item = define(
         body -> anyOf(
             body.between("(", ")").followedBy("."),
@@ -7713,6 +7721,60 @@ public class ParserTest {
     String nested = "(".repeat(8) + "1" + ")".repeat(8);
     String input = "(1);" + nested + ";" + "(1);".repeat(60_000);
     assertThat(record.parseToStream(input).limit(2)).containsExactly("1", "1").inOrder();
+  }
+
+  @Test public void define_shallowExponentialBacktracking_detectedWithAssertionsEnabled() {
+    // Every Rule entry is counted per index only with assertions enabled.
+    assumeTrue(ParserTest.class.desiredAssertionStatus());
+    Parser<String> parser = define(
+        body -> anyOf(
+            body.between("(", ")").followedBy("."),
+            body.between("(", ")"),
+            digits()));
+
+    // Only 510 Rule entries, but the innermost position is entered 256 times.
+    String input = "(".repeat(8) + "1" + ")".repeat(8);
+    ParseException thrown = assertThrows(ParseException.class, () -> parser.parse(input));
+    assertThat(thrown).hasMessageThat()
+        .startsWith("at 1:9: excessive backtracking detected while parsing one of [digits, (]:");
+    assertThat(thrown.getSourceIndex()).isEqualTo(8);
+  }
+
+  @Test public void define_shallowExponentialBacktracking_toleratedWithAssertionsDisabled() {
+    // The production budget only applies with assertions disabled.
+    assumeFalse(ParserTest.class.desiredAssertionStatus());
+    Parser<String> parser = define(
+        body -> anyOf(
+            body.between("(", ")").followedBy("."),
+            body.between("(", ")"),
+            digits()));
+
+    // Same input as the test above: 510 Rule entries are well within the production budget.
+    String input = "(".repeat(8) + "1" + ")".repeat(8);
+    assertThat(parser.parse(input)).isEqualTo("1");
+  }
+
+  @Test(timeout = 500)
+  public void define_exponentialBacktracking_failsFasterWithAssertionsEnabled() {
+    // Every Rule entry is counted per index only with assertions enabled.
+    assumeTrue(ParserTest.class.desiredAssertionStatus());
+    AtomicInteger leafCount = new AtomicInteger();
+    Parser<String> parser = define(
+        body -> anyOf(
+            body.between("(", ")").followedBy("."),
+            body.between("(", ")"),
+            digits().map(s -> {
+              leafCount.incrementAndGet();
+              return s;
+            })));
+
+    String input = "(".repeat(50) + "1" + ")".repeat(50);
+    ParseException thrown = assertThrows(ParseException.class, () -> parser.parse(input));
+    assertThat(thrown).hasMessageThat()
+        .startsWith("at 1:51: excessive backtracking detected while parsing one of [digits, (]:");
+    assertThat(thrown.getSourceIndex()).isEqualTo(50);
+    // Blows at the 101st entry of the innermost position, without first spending the budget.
+    assertThat(leafCount.get()).isEqualTo(100);
   }
 
   @Test(timeout = 2000)
@@ -10521,6 +10583,8 @@ public class ParserTest {
   }
 
   @Test public void fail_returnsErrorWithStackTraceAndSuppression() {
+    // Stack trace and suppression are only enabled with assertions enabled.
+    assumeTrue(ParserTest.class.desiredAssertionStatus());
     Error error = Parser.fail("test error");
     assertThat(error.getMessage()).isEqualTo("test error");
     assertThat(error.getStackTrace()).isNotEmpty();
