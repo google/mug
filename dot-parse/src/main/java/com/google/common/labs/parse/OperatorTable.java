@@ -16,6 +16,7 @@
 package com.google.common.labs.parse;
 
 import static com.google.common.labs.parse.Parser.string;
+import static com.google.common.labs.parse.Utils.checkArgument;
 import static java.util.Comparator.reverseOrder;
 import static java.util.Objects.requireNonNull;
 
@@ -25,8 +26,10 @@ import com.google.mu.util.stream.BiStream;
 import com.google.mu.util.stream.MoreStreams;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.BinaryOperator;
 import java.util.function.UnaryOperator;
@@ -57,16 +60,24 @@ public final class OperatorTable<T> {
   private final Map<Integer, Infixl<T>> infixlTable = new HashMap<>();
   private final Map<Integer, Infixn<T>> infixnTable = new HashMap<>();
   private final Map<Integer, Infixr<T>> infixrTable = new HashMap<>();
+  private final Set<String> prefixOperators = new HashSet<>();
+  private final Set<String> postfixOperators = new HashSet<>();
+  private final Set<String> infixOperators = new HashSet<>();
 
   public OperatorTable() {}
 
   /**
    * Adds a prefix operator with the given precedence to the table. The higher {@code precedence}
    * value the higher precedence it is.
+   *
+   * @throws IllegalArgumentException if {@code op} is empty or has already been registered as a
+   *     prefix operator.
    */
   @CanIgnoreReturnValue
   public OperatorTable<T> prefix(String op, UnaryOperator<T> operator, int precedence) {
-    return prefix(string(op).thenReturn(requireNonNull(operator)), precedence);
+    Parser<UnaryOperator<T>> parser = string(op).thenReturn(requireNonNull(operator));
+    checkArgument(prefixOperators.add(op), "duplicate prefix operator: %s", op);
+    return prefix(parser, precedence);
   }
 
   /**
@@ -75,17 +86,23 @@ public final class OperatorTable<T> {
    */
   @CanIgnoreReturnValue
   public OperatorTable<T> prefix(Parser<? extends UnaryOperator<T>> operator, int precedence) {
-    prefixTable.computeIfAbsent(precedence, k -> new Prefix<T>()).add(requireNonNull(operator));
+    requireNonNull(operator);
+    prefixTable.computeIfAbsent(precedence, k -> new Prefix<T>()).add(operator);
     return this;
   }
 
   /**
    * Adds a postfix operator with the given precedence to the table. The higher {@code precedence}
    * value the higher precedence it is.
+   *
+   * @throws IllegalArgumentException if {@code op} is empty or has already been registered as a
+   *     postfix operator.
    */
   @CanIgnoreReturnValue
   public OperatorTable<T> postfix(String op, UnaryOperator<T> operator, int precedence) {
-    return postfix(string(op).thenReturn(requireNonNull(operator)), precedence);
+    Parser<UnaryOperator<T>> parser = string(op).thenReturn(requireNonNull(operator));
+    checkArgument(postfixOperators.add(op), "duplicate postfix operator: %s", op);
+    return postfix(parser, precedence);
   }
 
   /**
@@ -131,17 +148,23 @@ public final class OperatorTable<T> {
    */
   @CanIgnoreReturnValue
   public OperatorTable<T> postfix(Parser<? extends UnaryOperator<T>> operator, int precedence) {
-    postfixTable.computeIfAbsent(precedence, k -> new Postfix<T>()).add(requireNonNull(operator));
+    requireNonNull(operator);
+    postfixTable.computeIfAbsent(precedence, k -> new Postfix<T>()).add(operator);
     return this;
   }
 
   /**
    * Adds a left-associative infix operator with the given precedence to the table. The higher
    * {@code precedence} value the higher precedence it is.
+   *
+   * @throws IllegalArgumentException if {@code op} is empty or has already been registered as an
+   *     infix operator.
    */
   @CanIgnoreReturnValue
   public OperatorTable<T> leftAssociative(String op, BinaryOperator<T> operator, int precedence) {
-    return leftAssociative(string(op).thenReturn(requireNonNull(operator)), precedence);
+    Parser<BinaryOperator<T>> parser = string(op).thenReturn(requireNonNull(operator));
+    checkArgument(infixOperators.add(op), "duplicate infix operator: %s", op);
+    return leftAssociative(parser, precedence);
   }
 
   /**
@@ -151,17 +174,23 @@ public final class OperatorTable<T> {
   @CanIgnoreReturnValue
   public OperatorTable<T> leftAssociative(
       Parser<? extends BinaryOperator<T>> operator, int precedence) {
-    infixlTable.computeIfAbsent(precedence, k -> new Infixl<T>()).add(requireNonNull(operator));
+    requireNonNull(operator);
+    infixlTable.computeIfAbsent(precedence, k -> new Infixl<T>()).add(operator);
     return this;
   }
 
   /**
    * Adds a non-associative infix operator (e.g. a comparison operator like '>'), with the given
    * precedence to the table. The higher {@code precedence} value the higher precedence it is.
+   *
+   * @throws IllegalArgumentException if {@code op} is empty or has already been registered as an
+   *     infix operator.
    */
   @CanIgnoreReturnValue
   public OperatorTable<T> nonAssociative(String op, BinaryOperator<T> operator, int precedence) {
-    return nonAssociative(string(op).thenReturn(requireNonNull(operator)), precedence);
+    Parser<BinaryOperator<T>> parser = string(op).thenReturn(requireNonNull(operator));
+    checkArgument(infixOperators.add(op), "duplicate infix operator: %s", op);
+    return nonAssociative(parser, precedence);
   }
 
   /**
@@ -171,17 +200,23 @@ public final class OperatorTable<T> {
   @CanIgnoreReturnValue
   public OperatorTable<T> nonAssociative(
       Parser<? extends BinaryOperator<T>> operator, int precedence) {
-    infixnTable.computeIfAbsent(precedence, k -> new Infixn<T>()).add(requireNonNull(operator));
+    requireNonNull(operator);
+    infixnTable.computeIfAbsent(precedence, k -> new Infixn<T>()).add(operator);
     return this;
   }
 
   /**
    * Adds a right-associative infix operator with the given precedence to the table. The higher
    * {@code precedence} value the higher precedence it is.
+   *
+   * @throws IllegalArgumentException if {@code op} is empty or has already been registered as an
+   *     infix operator.
    */
   @CanIgnoreReturnValue
   public OperatorTable<T> rightAssociative(String op, BinaryOperator<T> operator, int precedence) {
-    return rightAssociative(string(op).thenReturn(requireNonNull(operator)), precedence);
+    Parser<BinaryOperator<T>> parser = string(op).thenReturn(requireNonNull(operator));
+    checkArgument(infixOperators.add(op), "duplicate infix operator: %s", op);
+    return rightAssociative(parser, precedence);
   }
 
   /**
@@ -191,13 +226,14 @@ public final class OperatorTable<T> {
   @CanIgnoreReturnValue
   public OperatorTable<T> rightAssociative(
       Parser<? extends BinaryOperator<T>> operator, int precedence) {
-    infixrTable.computeIfAbsent(precedence, k -> new Infixr<T>()).add(requireNonNull(operator));
+    requireNonNull(operator);
+    infixrTable.computeIfAbsent(precedence, k -> new Infixr<T>()).add(operator);
     return this;
   }
 
   /** Builds a parser with the configured operators applied to the given operand. */
   public Parser<T> build(Parser<? extends T> operand) {
-    Parser<T> result = Parser.covariant(operand);
+    Parser<T> result = Parser.covariant(requireNonNull(operand));
     // higher precedence first and then stable order by
     // prefix -> postfix -> infixl - > infixn - > infixr
     for (OperatorGroup<T> group : MoreStreams.iterateOnce(

@@ -138,7 +138,240 @@ public final class OperatorTableTest {
   private record Call(Expr callee, String name) implements Expr {}
 
   @Test
+  public void build_nullOperandOnEmptyTable_throwsNullPointerException() {
+    assertThrows(NullPointerException.class, () -> new OperatorTable<Integer>().build(null));
+  }
+
+  @Test
+  public void prefix_nullParser_doesNotCorruptTable() {
+    OperatorTable<Integer> table = new OperatorTable<>();
+    assertThrows(NullPointerException.class, () -> table.prefix(null, 1));
+    assertThat(table.build(digits().map(Integer::parseInt)).parse("42")).isEqualTo(42);
+  }
+
+  @Test
+  public void postfix_nullParser_doesNotCorruptTable() {
+    OperatorTable<Integer> table = new OperatorTable<>();
+    assertThrows(NullPointerException.class, () -> table.postfix(null, 1));
+    assertThat(table.build(digits().map(Integer::parseInt)).parse("42")).isEqualTo(42);
+  }
+
+  @Test
+  public void leftAssociative_nullParser_doesNotCorruptTable() {
+    OperatorTable<Integer> table = new OperatorTable<>();
+    assertThrows(NullPointerException.class, () -> table.leftAssociative(null, 1));
+    assertThat(table.build(digits().map(Integer::parseInt)).parse("42")).isEqualTo(42);
+  }
+
+  @Test
+  public void nonAssociative_nullParser_doesNotCorruptTable() {
+    OperatorTable<Integer> table = new OperatorTable<>();
+    assertThrows(NullPointerException.class, () -> table.nonAssociative(null, 1));
+    assertThat(table.build(digits().map(Integer::parseInt)).parse("42")).isEqualTo(42);
+  }
+
+  @Test
+  public void rightAssociative_nullParser_doesNotCorruptTable() {
+    OperatorTable<Integer> table = new OperatorTable<>();
+    assertThrows(NullPointerException.class, () -> table.rightAssociative(null, 1));
+    assertThat(table.build(digits().map(Integer::parseInt)).parse("42")).isEqualTo(42);
+  }
+
+  @Test
+  public void duplicatePrefix_samePrecedence_throws() {
+    OperatorTable<Integer> table = new OperatorTable<Integer>().prefix("-", n -> -n, 10);
+    IllegalArgumentException thrown =
+        assertThrows(IllegalArgumentException.class, () -> table.prefix("-", n -> n * 2, 10));
+    assertThat(thrown).hasMessageThat().contains("-");
+    assertThat(table.build(digits().map(Integer::parseInt)).parse("-5")).isEqualTo(-5);
+  }
+
+  @Test
+  public void duplicatePrefix_differentPrecedence_throws() {
+    OperatorTable<Integer> table = new OperatorTable<Integer>().prefix("-", n -> -n, 10);
+    IllegalArgumentException thrown =
+        assertThrows(IllegalArgumentException.class, () -> table.prefix("-", n -> n * 2, 20));
+    assertThat(thrown).hasMessageThat().contains("-");
+    assertThat(table.build(digits().map(Integer::parseInt)).parse("-5")).isEqualTo(-5);
+  }
+
+  @Test
+  public void duplicatePostfix_samePrecedence_throws() {
+    OperatorTable<Integer> table = new OperatorTable<Integer>().postfix("++", n -> n + 1, 10);
+    IllegalArgumentException thrown =
+        assertThrows(IllegalArgumentException.class, () -> table.postfix("++", n -> n + 2, 10));
+    assertThat(thrown).hasMessageThat().contains("++");
+    assertThat(table.build(digits().map(Integer::parseInt)).parse("5++")).isEqualTo(6);
+  }
+
+  @Test
+  public void duplicatePostfix_differentPrecedence_throws() {
+    OperatorTable<Integer> table = new OperatorTable<Integer>().postfix("++", n -> n + 1, 10);
+    IllegalArgumentException thrown =
+        assertThrows(IllegalArgumentException.class, () -> table.postfix("++", n -> n + 2, 20));
+    assertThat(thrown).hasMessageThat().contains("++");
+    assertThat(table.build(digits().map(Integer::parseInt)).parse("5++")).isEqualTo(6);
+  }
+
+  @Test
+  public void duplicateInfix_sameAssociativity_throws() {
+    OperatorTable<Integer> left = new OperatorTable<Integer>().leftAssociative("+", Integer::sum, 1);
+    assertThat(
+            assertThrows(
+                IllegalArgumentException.class, () -> left.leftAssociative("+", (a, b) -> a, 1)))
+        .hasMessageThat()
+        .contains("+");
+    assertThat(
+            assertThrows(
+                IllegalArgumentException.class, () -> left.leftAssociative("+", (a, b) -> a, 2)))
+        .hasMessageThat()
+        .contains("+");
+    assertThat(left.build(digits().map(Integer::parseInt)).parse("2+3")).isEqualTo(5);
+
+    OperatorTable<Integer> non =
+        new OperatorTable<Integer>().nonAssociative(">", (a, b) -> a > b ? 1 : 0, 1);
+    assertThat(
+            assertThrows(
+                IllegalArgumentException.class, () -> non.nonAssociative(">", (a, b) -> 0, 1)))
+        .hasMessageThat()
+        .contains(">");
+    assertThat(
+            assertThrows(
+                IllegalArgumentException.class, () -> non.nonAssociative(">", (a, b) -> 0, 2)))
+        .hasMessageThat()
+        .contains(">");
+    assertThat(non.build(digits().map(Integer::parseInt)).parse("3>2")).isEqualTo(1);
+
+    OperatorTable<Integer> right =
+        new OperatorTable<Integer>().rightAssociative("^", (a, b) -> (int) Math.pow(a, b), 1);
+    assertThat(
+            assertThrows(
+                IllegalArgumentException.class, () -> right.rightAssociative("^", (a, b) -> a, 1)))
+        .hasMessageThat()
+        .contains("^");
+    assertThat(
+            assertThrows(
+                IllegalArgumentException.class, () -> right.rightAssociative("^", (a, b) -> a, 2)))
+        .hasMessageThat()
+        .contains("^");
+    assertThat(right.build(digits().map(Integer::parseInt)).parse("2^3")).isEqualTo(8);
+  }
+
+  @Test
+  public void duplicateInfix_acrossAssociativities_throws() {
+    OperatorTable<Integer> fromLeft =
+        new OperatorTable<Integer>().leftAssociative("+", Integer::sum, 1);
+    assertThat(
+            assertThrows(
+                IllegalArgumentException.class, () -> fromLeft.nonAssociative("+", (a, b) -> a, 1)))
+        .hasMessageThat()
+        .contains("+");
+    assertThat(
+            assertThrows(
+                IllegalArgumentException.class,
+                () -> fromLeft.rightAssociative("+", (a, b) -> a, 2)))
+        .hasMessageThat()
+        .contains("+");
+
+    OperatorTable<Integer> fromNon =
+        new OperatorTable<Integer>().nonAssociative("=", (a, b) -> a.equals(b) ? 1 : 0, 1);
+    assertThat(
+            assertThrows(
+                IllegalArgumentException.class, () -> fromNon.leftAssociative("=", (a, b) -> a, 2)))
+        .hasMessageThat()
+        .contains("=");
+    assertThat(
+            assertThrows(
+                IllegalArgumentException.class,
+                () -> fromNon.rightAssociative("=", (a, b) -> a, 1)))
+        .hasMessageThat()
+        .contains("=");
+
+    OperatorTable<Integer> fromRight =
+        new OperatorTable<Integer>().rightAssociative("^", (a, b) -> (int) Math.pow(a, b), 1);
+    assertThat(
+            assertThrows(
+                IllegalArgumentException.class,
+                () -> fromRight.leftAssociative("^", (a, b) -> a, 1)))
+        .hasMessageThat()
+        .contains("^");
+    assertThat(
+            assertThrows(
+                IllegalArgumentException.class,
+                () -> fromRight.nonAssociative("^", (a, b) -> a, 2)))
+        .hasMessageThat()
+        .contains("^");
+  }
+
+  @Test
+  public void sameLiteralAcrossDifferentRoles_allowed() {
+    Parser<Integer> parser = new OperatorTable<Integer>()
+        .prefix("-", n -> -n, 30)
+        .leftAssociative("-", (a, b) -> a - b, 20)
+        .postfix("-", n -> n - 1, 10)
+        .build(digits().map(Integer::parseInt));
+    assertThat(parser.parseSkipping(Character::isWhitespace, "-5 - 2-")).isEqualTo(-8);
+
+    Parser<Integer> preAndPost = new OperatorTable<Integer>()
+        .prefix("++", n -> n + 10, 20)
+        .postfix("++", n -> n + 1, 10)
+        .build(digits().map(Integer::parseInt));
+    assertThat(preAndPost.parse("++5++")).isEqualTo(16);
+
+    Parser<Integer> prefixAndNonAssoc = new OperatorTable<Integer>()
+        .prefix("~", n -> -n, 20)
+        .nonAssociative("~", (a, b) -> a + b, 10)
+        .build(digits().map(Integer::parseInt));
+    assertThat(prefixAndNonAssoc.parse("~1~2")).isEqualTo(1);
+
+    Parser<Integer> postfixAndRightAssoc = new OperatorTable<Integer>()
+        .rightAssociative("!", (a, b) -> a + b, 20)
+        .postfix("!", n -> n * 2, 10)
+        .build(digits().map(Integer::parseInt));
+    assertThat(postfixAndRightAssoc.parse("3!4!")).isEqualTo(14);
+  }
+
+  @Test
+  public void literalRegistration_failedNullOperator_doesNotReserveLiteral() {
+    OperatorTable<Integer> table = new OperatorTable<>();
+    assertThrows(NullPointerException.class, () -> table.prefix("-", null, 10));
+    assertThrows(NullPointerException.class, () -> table.postfix("++", null, 10));
+    assertThrows(NullPointerException.class, () -> table.leftAssociative("+", null, 10));
+    assertThrows(NullPointerException.class, () -> table.nonAssociative(">", null, 10));
+    assertThrows(NullPointerException.class, () -> table.rightAssociative("^", null, 10));
+
+    Parser<Integer> parser = table
+        .prefix("-", n -> -n, 30)
+        .postfix("++", n -> n + 1, 25)
+        .leftAssociative("+", Integer::sum, 10)
+        .nonAssociative(">", (a, b) -> a > b ? 1 : 0, 5)
+        .rightAssociative("^", (a, b) -> (int) Math.pow(a, b), 20)
+        .build(digits().map(Integer::parseInt));
+    assertThat(parser.parseSkipping(Character::isWhitespace, "-1 + 2++ ^ 2 > 0")).isEqualTo(1);
+  }
+
+  @Test
+  public void literalRegistration_duplicateWithNullOperator_throwsNullPointerException() {
+    OperatorTable<Integer> table = new OperatorTable<Integer>()
+        .prefix("-", n -> -n, 10)
+        .postfix("++", n -> n + 1, 10)
+        .leftAssociative("+", Integer::sum, 10);
+    assertThrows(NullPointerException.class, () -> table.prefix("-", null, 10));
+    assertThrows(NullPointerException.class, () -> table.postfix("++", null, 10));
+    assertThrows(NullPointerException.class, () -> table.leftAssociative("+", null, 10));
+    assertThrows(NullPointerException.class, () -> table.nonAssociative("+", null, 10));
+    assertThrows(NullPointerException.class, () -> table.rightAssociative("+", null, 10));
+  }
+
+  @Test
   public void testNulls() {
+    OperatorTable<Integer> emptyTable = new OperatorTable<>();
+    new NullPointerTester()
+        .setDefault(String.class, "op")
+        .setDefault(Parser.class, Parser.string("a"))
+        .testAllPublicInstanceMethods(emptyTable);
+    assertThat(emptyTable.build(digits().map(Integer::parseInt)).parse("42")).isEqualTo(42);
+
     new NullPointerTester()
         .setDefault(String.class, "op")
         .setDefault(Parser.class, Parser.string("a"))

@@ -25,12 +25,15 @@ import com.google.mu.util.Substring;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** An abstraction over sequentially read characters. */
 abstract class CharInput {
   int nestingLevel = 0;
+  BacktrackingFuse backtrackingFuse = new BacktrackingFuse();
 
   /**
    * Reads the character at {@code index}, or returns -1 if {@code index} is at or past EOF.
@@ -94,7 +97,9 @@ abstract class CharInput {
   abstract void appendTo(StringBuilder builder, int fromIndex, int untilIndex);
 
   /** characters before {@code checkpointIndex} are no longer needed. */
-  void markCheckpoint(int checkpointIndex) {}
+  void markCheckpoint(int checkpointIndex) {
+    backtrackingFuse = new BacktrackingFuse();
+  }
 
   /**
    * Skips consecutive characters starting from {@code fromIndex} matching {@code condition} and
@@ -310,6 +315,7 @@ abstract class CharInput {
       }
 
       @Override void markCheckpoint(int checkpointIndex) {
+        super.markCheckpoint(checkpointIndex);
         int unused = checkpointIndex - garbageCharCount;
         if (unused > compactionThreshold) {
           chars.delete(0, unused);
@@ -350,5 +356,38 @@ abstract class CharInput {
         }
       }
     };
+  }
+
+  /** A fuse that will blow at excessive backtracking from recursive {@link Parser.Rule}s. */
+  static final class BacktrackingFuse {
+    private static final int MAX_BUDGET = 100_000;
+
+    private int indexWatermark = -1;
+    private int budget = MAX_BUDGET;
+    private Map<Integer, int[]> counts;
+
+    /// Records a [Parser.Rule] entry at `index` and returns true if it trips the fuse.
+    ///
+    /// Entries are paid from a budget that refills as rules start further into the input. With the
+    /// budget used up, entries are counted per index instead.
+    boolean blowsAt(int index) {
+      int reentryLimitPerIndex = 100;
+      if (index > indexWatermark) {
+        long refill = ((long) index - indexWatermark) * reentryLimitPerIndex;
+        budget = (int) Math.min(MAX_BUDGET, budget + refill);
+        indexWatermark = index;
+        if (budget == MAX_BUDGET) {
+          counts = null;
+        }
+      }
+      if (budget > 0) {
+        --budget;
+        return false;
+      }
+      if (counts == null) {
+        counts = new HashMap<>();
+      }
+      return ++counts.computeIfAbsent(index, k -> new int[1])[0] > reentryLimitPerIndex;
+    }
   }
 }

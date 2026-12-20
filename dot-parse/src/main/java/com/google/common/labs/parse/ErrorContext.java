@@ -10,15 +10,15 @@ class ErrorContext {
     return expecting(symbolName, at, at);
   }
 
-  final <V> MatchResult.Failure<V> expectingInternal(Object symbol, int at) {
-    return expectingInternal(symbol, at, at);
+  final <V> MatchResult.Failure<V> expecting(Parser<?> symbol, int at) {
+    return expecting(symbol, at, at);
   }
 
   <V> MatchResult.Failure<V> expecting(String symbolName, int at, long frontier) {
     return failAt(at, frontier, "expecting <{name}>.", symbolName);
   }
 
-  <V> MatchResult.Failure<V> expectingInternal(Object symbol, int at, long frontier) {
+  <V> MatchResult.Failure<V> expecting(Parser<?> symbol, int at, long frontier) {
     return failAt(at, frontier, "expecting {name}.", symbol);
   }
 
@@ -48,7 +48,7 @@ class ErrorContext {
       return failAt(at, frontier, EXPECTING, symbolName);
     }
 
-    @Override <V> MatchResult.Failure<V> expectingInternal(Object symbol, int at, long frontier) {
+    @Override <V> MatchResult.Failure<V> expecting(Parser<?> symbol, int at, long frontier) {
       return failAt(at, frontier, "expecting {name}, encountered:{snippet}", symbol);
     }
 

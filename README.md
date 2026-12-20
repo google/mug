@@ -29,7 +29,7 @@ A small Java 8+ string processing and streams library ([javadoc](http://google.g
     ```
 
 ## Compile-Time Guardrails
-- ✅ [`@ParametersMustMatchByName`](https://google.github.io/mug/apidocs/com/google/mu/annotations/ParametersMustMatchByName.html)```record Profile(String userId, String userName) {}``` 
+- ✅ Instead of builders: [`@ParametersMustMatchByName`](https://google.github.io/mug/apidocs/com/google/mu/annotations/ParametersMustMatchByName.html)```record Profile(String userId, String userName) {}``` 
   - `new Profile(user.id(), user.name())`   Compiles ✅
   - `new Profile(user.name(), user.id())` Does Not Compile ❌
 - ✅ [`SafeSql`](./mug-safesql/src/main/java/com/google/mu/safesql/README.md) – _compile-time-enforced_ **safe**, **composable** SQL template  
@@ -58,7 +58,7 @@ Add the following to pom.xml:
   <dependency>
     <groupId>com.google.mug</groupId>
     <artifactId>mug</artifactId>
-    <version>11.3</version>
+    <version>11.4</version>
   </dependency>
 ```
 
@@ -80,7 +80,7 @@ Add `mug-errorprone` to your annotationProcessorPaths:
               <path>
                 <groupId>com.google.mug</groupId>
                 <artifactId>mug-errorprone</artifactId>
-                <version>11.3</version>
+                <version>11.4</version>
               </path>
             </annotationProcessorPaths>
           </configuration>
@@ -94,7 +94,7 @@ SafeSql ([javadoc](https://google.github.io/mug/apidocs/com/google/mu/safesql/pa
   <dependency>
     <groupId>com.google.mug</groupId>
     <artifactId>mug-safesql</artifactId>
-    <version>11.3</version>
+    <version>11.4</version>
   </dependency>
 ```
 
@@ -104,7 +104,7 @@ Dot Parse Combinators ([javadoc](https://google.github.io/mug/apidocs/com/google
   <dependency>
     <groupId>com.google.mug</groupId>
     <artifactId>dot-parse</artifactId>
-    <version>11.3</version>
+    <version>11.4</version>
   </dependency>
 ```
 
@@ -113,7 +113,7 @@ Protobuf utils ([javadoc](https://google.github.io/mug/apidocs/com/google/mu/pro
   <dependency>
     <groupId>com.google.mug</groupId>
     <artifactId>mug-protobuf</artifactId>
-    <version>11.3</version>
+    <version>11.4</version>
   </dependency>
 ```
 
@@ -121,11 +121,11 @@ Protobuf utils ([javadoc](https://google.github.io/mug/apidocs/com/google/mu/pro
 
 Add to build.gradle:
 ```
-  implementation 'com.google.mug:mug:11.3'
-  implementation 'com.google.mug:mug-safesql:11.3'
-  implementation 'com.google.mug:dot-parse:11.3'
-  implementation 'com.google.mug:mug-guava:11.3'
-  implementation 'com.google.mug:mug-protobuf:11.3'
+  implementation 'com.google.mug:mug:11.4'
+  implementation 'com.google.mug:mug-safesql:11.4'
+  implementation 'com.google.mug:dot-parse:11.4'
+  implementation 'com.google.mug:mug-guava:11.4'
+  implementation 'com.google.mug:mug-protobuf:11.4'
 ```
 </details>
 

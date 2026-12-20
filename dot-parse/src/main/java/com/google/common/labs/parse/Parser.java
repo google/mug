@@ -26,8 +26,13 @@ import static com.google.mu.util.stream.BiCollectors.toMap;
 import static com.google.mu.util.stream.BiStream.biStream;
 import static com.google.mu.util.stream.MoreCollectors.mapping;
 import static com.google.mu.util.stream.MoreStreams.whileNotNull;
+import static java.lang.Character.isDigit;
+import static java.lang.Character.isLowerCase;
+import static java.lang.Character.isUpperCase;
 import static java.util.Arrays.asList;
 import static java.util.Arrays.stream;
+import static java.util.Comparator.comparing;
+import static java.util.Comparator.naturalOrder;
 import static java.util.Comparator.reverseOrder;
 import static java.util.Objects.requireNonNull;
 import static java.util.Objects.requireNonNullElse;
@@ -47,15 +52,18 @@ import com.google.errorprone.annotations.concurrent.LazyInit;
 import com.google.mu.collect.ImmutableBitSet;
 import com.google.mu.function.CheckedIntConsumer;
 import com.google.mu.function.Function4;
+import com.google.mu.function.Function5;
 import com.google.mu.function.ObjInt2Function;
 import com.google.mu.function.TriFunction;
 import com.google.mu.util.Both;
 import com.google.mu.util.CharPredicate;
 import com.google.mu.util.stream.BiCollector;
 import com.google.mu.util.stream.BiStream;
+import com.google.mu.util.stream.Joiner;
 import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.util.AbstractMap;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -85,7 +93,9 @@ import java.util.stream.Stream;
  *
  * <p>For simplicity, {@link #or or()} and {@link #anyOf anyOf()} will always backtrack upon
  * failure. But it's more efficient to factor out common left prefix. For example instead of {@code
- * anyOf(expr.followedBy(";"), expr)}, use {@code expr.optionallyFollowedBy(";")} instead.
+ * anyOf(expr.followedBy(";"), expr)}, use {@code expr.optionallyFollowedBy(";")} instead. To guard
+ * against catastrophic exponential backtracking in recursive grammars, {@link Rule} throws {@link
+ * ParseException} if excessive repeated backtracking is detected at an input position.
  */
 @ThreadSafe
 public abstract non-sealed class Parser<T> implements Production<T> {
@@ -797,6 +807,40 @@ public abstract non-sealed class Parser<T> implements Production<T> {
         sequence(a, b, AbstractMap.SimpleImmutableEntry<A, B>::new),
         sequence(allowZeroWidth(c), d, AbstractMap.SimpleImmutableEntry<C, D>::new),
         (ab, cd) -> combiner.apply(ab.getKey(), ab.getValue(), cd.getKey(), cd.getValue()));
+  }
+
+  /**
+   * Sequentially matches {@code a}, {@code b}, {@code c}, {@code d} and {@code e}, and then
+   * combines the results using the {@code combiner} function.
+   *
+   * @since 11.5
+   */
+  public static <A, B, C, D, E, R> Parser<R> sequence(
+      Parser<A> a, Production<B> b, Production<C> c, Production<D> d, Production<E> e,
+      Function5<? super A, ? super B, ? super C, ? super D, ? super E, ? extends R> combiner) {
+    requireNonNull(combiner);
+    return sequence(
+        sequence(a, b, AbstractMap.SimpleImmutableEntry<A, B>::new),
+        sequence(allowZeroWidth(c), d, AbstractMap.SimpleImmutableEntry<C, D>::new),
+        e,
+        (ab, cd, v5) -> combiner.apply(ab.getKey(), ab.getValue(), cd.getKey(), cd.getValue(), v5));
+  }
+
+  /**
+   * Sequentially matches {@code a}, {@code b}, {@code c}, {@code d} and {@code e}, and then
+   * combines the results using the {@code combiner} function.
+   *
+   * @since 11.5
+   */
+  public static <A, B, C, D, E, R> Parser<R> sequence(
+      Parser<A>.OrEmpty a, Parser<B> b, Production<C> c, Production<D> d, Production<E> e,
+      Function5<? super A, ? super B, ? super C, ? super D, ? super E, ? extends R> combiner) {
+    requireNonNull(combiner);
+    return sequence(
+        sequence(a, b, AbstractMap.SimpleImmutableEntry<A, B>::new),
+        sequence(allowZeroWidth(c), d, AbstractMap.SimpleImmutableEntry<C, D>::new),
+        e,
+        (ab, cd, v5) -> combiner.apply(ab.getKey(), ab.getValue(), cd.getKey(), cd.getValue(), v5));
   }
 
   /**
@@ -2513,6 +2557,9 @@ public abstract non-sealed class Parser<T> implements Production<T> {
    *             .map(nums -> nums.stream().mapToInt(n -> n).sum()));
    * }</pre>
    *
+   * <p>Like {@link Rule}, throws {@link ParseException} if the maximum recursion depth is exceeded
+   * or excessive repeated backtracking is detected.
+   *
    * @since 9.4
    */
   public static <T> Parser<T> define(
@@ -2543,6 +2590,10 @@ public abstract non-sealed class Parser<T> implements Production<T> {
    * <p>To prevent StackOverflowError, rules enforce a maximum recursion depth limit. The recursion
    * depth is tracked globally per parse operation across all recursive rules on the call stack.
    * Each rule enforces its own limit against this global depth.
+   *
+   * <p>To guard against exponential backtracking caused by unfactored common prefixes in recursive
+   * grammars, rules also track backtracking per parse operation and throw {@link ParseException}
+   * when excessive repeated backtracking is detected at an input position.
    */
   @ThreadSafe
   public static final class Rule<T> extends Parser<T> {
@@ -2591,6 +2642,15 @@ public abstract non-sealed class Parser<T> implements Production<T> {
               String.format(
                   "at %s: max recursion depth (%s) exceeded:%s",
                   input.sourcePosition(start), maxRecursionDepth, new Snippet(input, start)));
+        }
+        if (input.backtrackingFuse.blowsAt(start)) {
+          throw new ParseException(
+              start,
+              String.format(
+                  "at %s: excessive backtracking detected while parsing %s:%s"
+                      + "\nConsider factoring out common prefixes in anyOf()/or().",
+                  input.sourcePosition(start), p,
+                  new Snippet(input, start).toString().stripTrailing()));
         }
         return p.skipAndMatch(preskipper, innerSkipper, input, start, context);
       } finally {
@@ -2656,6 +2716,34 @@ public abstract non-sealed class Parser<T> implements Production<T> {
 
   Set<String> getExpectedSymbols() {
     return getPrefixes();
+  }
+
+  /** Returns a description of the symbols expected by this parser. */
+  @Override public String toString() {
+    Set<String> symbols;
+    try {
+      symbols = getExpectedSymbols();
+    } catch (NullPointerException e) { // a forward-declared Rule isn't defined yet
+      return "<undefined>";
+    }
+    if (symbols.isEmpty() || symbols.contains("")) {
+      return "<unknown>";
+    }
+    if (symbols.size() == 1) {
+      return "<" + symbols.iterator().next() + ">";
+    }
+    Comparator<String> friendlyOrder = comparing((String s) -> {
+      if (s.equals("EOF")) return 5;
+      char c = s.charAt(0);
+      if (isLowerCase(c)) return 1;
+      if (isUpperCase(c)) return 2;
+      if (isDigit(c)) return 3;
+      return 4;
+    });
+    return symbols.stream()
+        .sorted(friendlyOrder.thenComparing(naturalOrder()))
+        .map(s -> s.equals(",") ? "comma (,)" : s)
+        .collect(Joiner.on(", ").between("one of [", "]"));
   }
 
   /**

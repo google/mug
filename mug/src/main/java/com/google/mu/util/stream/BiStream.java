@@ -27,8 +27,6 @@ import static java.util.stream.StreamSupport.intStream;
 import static java.util.stream.StreamSupport.longStream;
 import static java.util.stream.StreamSupport.stream;
 
-import com.google.mu.util.BiOptional;
-import com.google.mu.util.Both;
 import java.util.AbstractMap;
 import java.util.Arrays;
 import java.util.Collection;
@@ -66,6 +64,9 @@ import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
+
+import com.google.mu.util.BiOptional;
+import com.google.mu.util.Both;
 
 /**
  * A class similar to {@link Stream}, but operating over a sequence of pairs of objects.
@@ -168,7 +169,29 @@ public abstract class BiStream<K, V> implements AutoCloseable {
       Function<? super T, ? extends K> classifier,
       Function<? super T, ? extends V> mapper,
       BinaryOperator<V> reducer) {
-    return groupingBy(classifier, Collectors.mapping(mapper, reducingGroupMembers(reducer)));
+    return groupingBy(classifier, mapper, reducingGroupMembers(reducer));
+  }
+
+  /**
+   * Returns a {@code Collector} that groups the input elements by {@code classifier}, applies
+   * {@code mapper} to each element and collects the mapped values in each group using
+   * {@code groupCollector}.
+   *
+   * <pre>{@code
+   * BiStream<State, List<Money>> incomesByState = households.stream()
+   *     .collect(groupingBy(Household::state, Household::income, toList()));
+   * }</pre>
+   *
+   * <p>Entries are collected in encounter order. Null keys are not allowed.
+   *
+   * @since 11.5
+   */
+  public static <T, K, V, G> Collector<T, ?, BiStream<K, G>> groupingBy(
+      Function<? super T, ? extends K> classifier,
+      Function<? super T, ? extends V> mapper,
+      Collector<? super V, ?, G> groupCollector) {
+    requireNonNull(mapper);
+    return groupingBy(classifier, Collectors.mapping(mapper, groupCollector));
   }
 
   /**
