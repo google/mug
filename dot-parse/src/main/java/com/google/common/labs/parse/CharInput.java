@@ -395,7 +395,7 @@ abstract class CharInput {
       int budget = 1000;
       // With assertions enabled (usually in tests), use a tiny budget so that entries are counted
       // per index almost at once, and poorly factored grammars are caught on small inputs.
-      assert (budget = 2) > 0;
+      assert (budget = 2) >= 0;
       return budget;
     }
   }
