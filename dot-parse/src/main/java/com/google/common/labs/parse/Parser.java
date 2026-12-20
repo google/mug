@@ -2593,7 +2593,9 @@ public abstract non-sealed class Parser<T> implements Production<T> {
    *
    * <p>To guard against exponential backtracking caused by unfactored common prefixes in recursive
    * grammars, rules also track backtracking per parse operation and throw {@link ParseException}
-   * when excessive repeated backtracking is detected at an input position.
+   * when excessive repeated backtracking is detected at an input position. The detection is
+   * stricter when assertions are enabled ({@code -ea}), so that such grammars are more likely to be
+   * caught by tests using small inputs.
    */
   @ThreadSafe
   public static final class Rule<T> extends Parser<T> {

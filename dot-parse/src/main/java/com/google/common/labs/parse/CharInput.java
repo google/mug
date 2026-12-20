@@ -15,7 +15,6 @@
  *****************************************************************************/
 package com.google.common.labs.parse;
 
-import static com.google.common.labs.parse.ParseError.debugMode;
 import static com.google.common.labs.parse.Utils.checkArgument;
 import static com.google.mu.util.stream.MoreStreams.iterateOnce;
 import static java.util.Objects.requireNonNull;
@@ -361,9 +360,7 @@ abstract class CharInput {
 
   /** A fuse that will blow at excessive backtracking from recursive {@link Parser.Rule}s. */
   static final class BacktrackingFuse {
-    // In debug mode (usually in tests), count every entry per index, so that poorly factored
-    // grammars are caught on small inputs.
-    private static final int MAX_BUDGET = debugMode() ? 0 : 100_000;
+    private static final int MAX_BUDGET = maxBudget();
 
     private int indexWatermark = -1;
     private int budget = MAX_BUDGET;
@@ -391,6 +388,15 @@ abstract class CharInput {
         counts = new HashMap<>();
       }
       return ++counts.computeIfAbsent(index, k -> new int[1])[0] > reentryLimitPerIndex;
+    }
+
+    @SuppressWarnings("AssignmentExpression")
+    private static int maxBudget() {
+      int budget = 1000;
+      // With assertions enabled (usually in tests), use a tiny budget so that entries are counted
+      // per index almost at once, and poorly factored grammars are caught on small inputs.
+      assert (budget = 2) > 0;
+      return budget;
     }
   }
 }

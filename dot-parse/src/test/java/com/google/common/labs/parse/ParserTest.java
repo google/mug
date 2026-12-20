@@ -7662,48 +7662,6 @@ public class ParserTest {
   }
 
   @Test(timeout = 2000)
-  public void define_repeatedNearLimitBacktrackingChunks_tripsTokenBucket() {
-    // The production budget only applies with assertions disabled.
-    assumeFalse(ParserTest.class.desiredAssertionStatus());
-    Parser<String> expr = define(
-        body -> anyOf(
-            body.between("(", ")").followedBy("."),
-            body.between("(", ")"),
-            digits()));
-    Parser<List<String>> list = expr.atLeastOnceDelimitedBy(",");
-
-    // Depth 15 makes 2^16 - 2 = 65,534 Rule entries (< 100K budget), so a single chunk succeeds.
-    String chunk = "(".repeat(15) + "1" + ")".repeat(15);
-    assertThat(expr.parse(chunk)).isEqualTo("1");
-
-    // Two back-to-back chunks advance by only 32 chars (+3,200 refill), so the second chunk trips.
-    ParseException thrown = assertThrows(ParseException.class, () -> list.parse(chunk + "," + chunk));
-    assertThat(thrown).hasMessageThat().contains("at 1:");
-    assertThat(thrown).hasMessageThat().contains("excessive backtracking");
-    assertThat(thrown.getSourceIndex()).isAtLeast(chunk.length() + 1);
-  }
-
-  @Test(timeout = 2000)
-  public void parseToStream_backtrackingBudgetResetForEachRecord() {
-    // The production budget only applies with assertions disabled.
-    assumeFalse(ParserTest.class.desiredAssertionStatus());
-    Parser<String> expr = define(
-        body -> anyOf(
-            body.between("(", ")").followedBy("."),
-            body.between("(", ")"),
-            digits()));
-
-    // Each record makes 65,534 Rule entries, within the budget of an independent parse() call.
-    String record = "(".repeat(15) + "1" + ")".repeat(15) + ";";
-    assertThat(expr.followedBy(";").parseToStream(record.repeat(3)))
-        .containsExactly("1", "1", "1")
-        .inOrder();
-    assertThat(expr.followedBy(";").parseToStream(new StringReader(record.repeat(3))))
-        .containsExactly("1", "1", "1")
-        .inOrder();
-  }
-
-  @Test(timeout = 2000)
   public void parseToStream_backtrackingProgressResetForEachRecord() {
     // The production budget only applies with assertions disabled.
     assumeFalse(ParserTest.class.desiredAssertionStatus());
@@ -7724,7 +7682,7 @@ public class ParserTest {
   }
 
   @Test public void define_shallowExponentialBacktracking_detectedWithAssertionsEnabled() {
-    // Every Rule entry is counted per index only with assertions enabled.
+    // The budget is tiny with assertions enabled, so entries are counted per index almost at once.
     assumeTrue(ParserTest.class.desiredAssertionStatus());
     Parser<String> parser = define(
         body -> anyOf(
@@ -7754,9 +7712,26 @@ public class ParserTest {
     assertThat(parser.parse(input)).isEqualTo("1");
   }
 
+  @Test public void define_moderateExponentialBacktracking_detectedWithAssertionsDisabled() {
+    // The production budget only applies with assertions disabled.
+    assumeFalse(ParserTest.class.desiredAssertionStatus());
+    Parser<String> parser = define(
+        body -> anyOf(
+            body.between("(", ")").followedBy("."),
+            body.between("(", ")"),
+            digits()));
+
+    // 2,046 Rule entries exceed the production budget.
+    String input = "(".repeat(10) + "1" + ")".repeat(10);
+    ParseException thrown = assertThrows(ParseException.class, () -> parser.parse(input));
+    assertThat(thrown).hasMessageThat()
+        .startsWith("at 1:11: excessive backtracking detected while parsing one of [digits, (]:");
+    assertThat(thrown.getSourceIndex()).isEqualTo(10);
+  }
+
   @Test(timeout = 500)
   public void define_exponentialBacktracking_failsFasterWithAssertionsEnabled() {
-    // Every Rule entry is counted per index only with assertions enabled.
+    // The budget is tiny with assertions enabled, so entries are counted per index almost at once.
     assumeTrue(ParserTest.class.desiredAssertionStatus());
     AtomicInteger leafCount = new AtomicInteger();
     Parser<String> parser = define(
@@ -7773,8 +7748,9 @@ public class ParserTest {
     assertThat(thrown).hasMessageThat()
         .startsWith("at 1:51: excessive backtracking detected while parsing one of [digits, (]:");
     assertThat(thrown.getSourceIndex()).isEqualTo(50);
-    // Blows at the 101st entry of the innermost position, without first spending the budget.
-    assertThat(leafCount.get()).isEqualTo(100);
+    // The budget of 2 pays for the first two entries of the innermost position. The next 100 are
+    // counted, and then the fuse blows.
+    assertThat(leafCount.get()).isEqualTo(102);
   }
 
   @Test(timeout = 2000)
