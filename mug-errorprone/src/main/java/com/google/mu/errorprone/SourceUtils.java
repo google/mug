@@ -57,13 +57,17 @@ final class SourceUtils {
 
   static ImmutableList<String> argsAsTexts(
       ExpressionTree methodName, List<? extends ExpressionTree> args, VisitorState state) {
-    int position = state.getEndPosition(methodName);
+    return argsAsTexts(state.getEndPosition(methodName), args, state);
+  }
+
+  static ImmutableList<String> argsAsTexts(
+      int position, List<? extends ExpressionTree> args, VisitorState state) {
     if (position < 0) {
       return ImmutableList.of();
     }
     LineMap lineMap = state.getPath().getCompilationUnit().getLineMap();
     if (lineMap == null) {
-      return argsAsTextsNoLineNumbers(methodName, args, state);
+      return argsAsTextsNoLineNumbers(position, args, state);
     }
     long startingLine = lineMap.getLineNumber(position);
     ImmutableList<Long> argLines =
@@ -95,8 +99,7 @@ final class SourceUtils {
   }
 
   private static ImmutableList<String> argsAsTextsNoLineNumbers(
-      ExpressionTree method, List<? extends ExpressionTree> args, VisitorState state) {
-    int position = state.getEndPosition(method);
+      int position, List<? extends ExpressionTree> args, VisitorState state) {
     ImmutableList.Builder<String> builder = ImmutableList.builder();
     for (ExpressionTree arg : args) {
       int next = state.getEndPosition(arg);

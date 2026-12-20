@@ -39,8 +39,8 @@ import java.lang.annotation.Target;
  *
  * <p>The {@code currentUser.getId()} expression matches the {@code userId} parameter name because
  * the effective tokens of {@code currentUser.getId()} are {@code ["current", "user", "id"]} ("get"
- * and "is" prefixes are ignored). It includes as a subsequence the {@code ["user", "id"]} tokens
- * from {@code userId}.
+ * and "is" prefixes are ignored). They contain the {@code ["user", "id"]} tokens from {@code
+ * userId} consecutively.
  *
  * <p>Occasionally, if the argument expression is indeed as expected despite not matching the
  * parameter name, you can always add an explicit comment to tell the compiler <em>and the code

@@ -1106,4 +1106,730 @@ public final class ParametersMustMatchByNameCheckTest {
             "}")
         .doTest();
   }
+
+  @Test public void onCompiledDeclarationWithoutParameterNames_skipped() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.errorprone.testdata.CompiledShape;",
+            "class Test {",
+            "  static class Box implements CompiledShape {",
+            "    @Override public void resize(int width, int height) {}",
+            "  }",
+            "  void callSite(Box box, CompiledShape shape, int width, int height) {",
+            "    box.resize(width, height);",
+            "    shape.resize(width, height);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onMultipleAnnotatedRoots_conflictingParameterNames_skipped() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  @ParametersMustMatchByName",
+            "  interface Z {",
+            "    void resize(int width, int height);",
+            "  }",
+            "  @ParametersMustMatchByName",
+            "  interface B {",
+            "    void resize(int height, int width);",
+            "  }",
+            "  static class Box implements Z, B {",
+            "    @Override public void resize(int x, int y) {}",
+            "  }",
+            "  void callSite(Box box, int height, int width) {",
+            "    box.resize(width, height);",
+            "    box.resize(height, width);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onMultipleAnnotatedRoots_sameParameterNames_fails() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  @ParametersMustMatchByName",
+            "  interface Z {",
+            "    void resize(int width, int height);",
+            "  }",
+            "  @ParametersMustMatchByName",
+            "  interface B {",
+            "    void resize(int width, int height);",
+            "  }",
+            "  static class Box implements Z, B {",
+            "    @Override public void resize(int x, int y) {}",
+            "  }",
+            "  void callSite(Box box, int height, int width) {",
+            "    // BUG: Diagnostic contains: must match parameter name `width`",
+            "    box.resize(height, width);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onMultipleRoots_equivalentParameterNames_swappedArgsFail() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "@ParametersMustMatchByName interface A { void send(int userId, int groupId); }",
+            "@ParametersMustMatchByName interface B { void send(int user_id, int groupId); }",
+            "class Test implements A, B {",
+            "  public void send(int x, int y) {}",
+            "  void callSite(int userId, int groupId) {",
+            "    send(userId, groupId);",
+            "    // BUG: Diagnostic contains: must match parameter name `groupId`",
+            "    send(userId, userId);",
+            "    // BUG: Diagnostic contains: must match parameter name `user",
+            "    send(groupId, userId);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void explicitVarargsArray_doesNotConflictWithElementType() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  @ParametersMustMatchByName Test(String title, String... tags) {}",
+            "  @ParametersMustMatchByName void tag(String title, String... tags) {}",
+            "  void callSite(String[] values) {",
+            "    new Test(\"hello\", values);",
+            "    tag(\"hello\", values);",
+            "    // BUG: Diagnostic contains: must match parameter name `title`",
+            "    tag(\"hello\", \"world\");",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void enumConstants_sameTypeLiteralsAllowed() {
+    helper.addSourceLines(
+            "Color.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "enum Color {",
+            "  RED(255, 0),",
+            "  // BUG: Diagnostic contains: must match parameter name `red`",
+            "  GREEN(/* green */ 255, 0);",
+            "  @ParametersMustMatchByName Color(int red, int green) {}",
+            "}")
+        .addSourceLines(
+            "Shade.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "@ParametersMustMatchByName",
+            "enum Shade {",
+            "  DARK(10, 20);",
+            "  Shade(int light, int dark) {}",
+            "}")
+        .doTest();
+  }
+
+  @Test public void enumConstants_booleanLiteralsAllowed() {
+    helper.addSourceLines(
+            "Flag.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "enum Flag {",
+            "  ON(true),",
+            "  OFF(false),",
+            "  // BUG: Diagnostic contains: must match parameter name `active`",
+            "  WRONG(/* visible */ true);",
+            "  @ParametersMustMatchByName Flag(boolean active) {}",
+            "}")
+        .addSourceLines(
+            "Mode.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "enum Mode {",
+            "  BOTH(true, true),",
+            "  NEITHER(false, false);",
+            "  @ParametersMustMatchByName Mode(boolean readable, boolean writable) {}",
+            "}")
+        .doTest();
+  }
+
+  @Test public void enumConstants_checkConstructorArguments() {
+    helper.addSourceLines(
+            "Dimension.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Sizes { static final int WIDTH = 1, HEIGHT = 2; }",
+            "enum Dimension {",
+            "  SMALL(Sizes.WIDTH, Sizes.HEIGHT),",
+            "  MEDIUM(/* width */ 3, /* height */ 4),",
+            "  // BUG: Diagnostic contains: must match parameter name `width`",
+            "  LARGE(Sizes.HEIGHT, Sizes.WIDTH);",
+            "  @ParametersMustMatchByName Dimension(int width, int height) {}",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onMultipleRoots_differentVarargsNames_fixedParametersStillChecked() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "@ParametersMustMatchByName interface A {",
+            "  void resize(int width, int height, String... labels);",
+            "}",
+            "@ParametersMustMatchByName interface B {",
+            "  void resize(int width, int height, String... tags);",
+            "}",
+            "class Test implements A, B {",
+            "  public void resize(int x, int y, String... args) {}",
+            "  void callSite(int width, int height, String text) {",
+            "    resize(width, height, text);",
+            "    // BUG: Diagnostic contains: must match parameter name `width`",
+            "    resize(height, width);",
+            "    // BUG: Diagnostic contains: must match parameter name `width`",
+            "    resize(height, width, text);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onMethod_omittedVarargs_precedingArrayRetainsItsType() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  @ParametersMustMatchByName void report(String title, String[] tags, int... ids) {}",
+            "  void callSite(String[] tags) {",
+            "    report(\"hello\", tags);",
+            "    report(\"hello\", tags, 1);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onVarargsRoot_overriddenWithArray_varargsParameterNotChecked() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  @ParametersMustMatchByName",
+            "  interface Shape {",
+            "    void tag(String... tags);",
+            "  }",
+            "  static class Box implements Shape {",
+            "    @Override public void tag(String[] data) {}",
+            "  }",
+            "  void callSite(Box box, String[] data) {",
+            "    box.tag(data);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onEnclosingMethod_localClassMethodNotChecked() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  @ParametersMustMatchByName",
+            "  void run() {",
+            "    class Local {",
+            "      void resize(int width, int height) {}",
+            "    }",
+            "    new Local().resize(1, 2);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onEnclosingClass_localClassMethodChecked() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "@ParametersMustMatchByName",
+            "class Test {",
+            "  void run() {",
+            "    class Local {",
+            "      void resize(int width, int height) {}",
+            "    }",
+            "    // BUG: Diagnostic contains: must match parameter name `width`",
+            "    new Local().resize(1, 2);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onRecord_equals_succeeds() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  @ParametersMustMatchByName",
+            "  record Dimension(int width, int height) {}",
+            "  boolean callSite(Dimension a, Dimension b) {",
+            "    return a.equals(b);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onClass_overriddenEquals_succeeds() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  @ParametersMustMatchByName",
+            "  static class Foo {",
+            "    @Override public boolean equals(Object other) { return false; }",
+            "  }",
+            "  boolean callSite(Foo first, Foo second) {",
+            "    return first.equals(second);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onClass_overriddenEqualsWithoutOverrideAnnotation_succeeds() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  @ParametersMustMatchByName",
+            "  static class Foo {",
+            "    public boolean equals(Object other) { return false; }",
+            "  }",
+            "  boolean callSite(Foo first, Foo second) {",
+            "    return first.equals(second);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onClass_overriddenInterfaceMethod_succeeds() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "import java.util.Comparator;",
+            "class Test {",
+            "  @ParametersMustMatchByName",
+            "  static class MyComparator implements Comparator<String> {",
+            "    @Override public int compare(String first, String second) { return 0; }",
+            "  }",
+            "  int callSite(MyComparator cmp, String second, String first) {",
+            "    return cmp.compare(second, first);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onClass_overloadedEquals_fails() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  @ParametersMustMatchByName",
+            "  static class Foo {",
+            "    @Override public boolean equals(Object other) { return false; }",
+            "    public boolean equals(Foo other, boolean ignoreCase) { return false; }",
+            "  }",
+            "  boolean callSite(Foo first, Foo second) {",
+            "    if (first.equals(second)) {",
+            "      return true;",
+            "    }",
+            "    // BUG: Diagnostic contains: must match parameter name `other`",
+            "    return first.equals(second, true);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onInterface_redeclaringObjectEquals_succeeds() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  @ParametersMustMatchByName",
+            "  interface Foo {",
+            "    boolean equals(Object other);",
+            "  }",
+            "  boolean callSite(Foo first, Foo second) {",
+            "    return first.equals(second);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onRootInterface_overriddenInUnannotatedSubclass_wrongArgOrder_fails() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  @ParametersMustMatchByName",
+            "  interface Shape {",
+            "    void resize(int width, int height);",
+            "  }",
+            "  static class Box implements Shape {",
+            "    @Override public void resize(int width, int height) {}",
+            "  }",
+            "  void callSite(Box box, int height, int width) {",
+            "    // BUG: Diagnostic contains: must match parameter name `width`",
+            "    box.resize(height, width);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onRootInterface_overriddenInUnannotatedSubclass_correctArgOrder_succeeds() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  @ParametersMustMatchByName",
+            "  interface Shape {",
+            "    void resize(int width, int height);",
+            "  }",
+            "  static class Box implements Shape {",
+            "    @Override public void resize(int width, int height) {}",
+            "  }",
+            "  void callSite(Box box, int height, int width) {",
+            "    box.resize(width, height);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onRootMethod_overriddenInUnannotatedSubclass_wrongArgOrder_fails() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  interface Shape {",
+            "    @ParametersMustMatchByName",
+            "    void resize(int width, int height);",
+            "  }",
+            "  static class Box implements Shape {",
+            "    @Override public void resize(int width, int height) {}",
+            "  }",
+            "  void callSite(Box box, int height, int width) {",
+            "    // BUG: Diagnostic contains: must match parameter name `width`",
+            "    box.resize(height, width);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onRootMethod_overriddenInUnannotatedSubclass_sameClassSingleArg_fails() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  interface Shape {",
+            "    @ParametersMustMatchByName",
+            "    void setWidth(int width);",
+            "  }",
+            "  static class Box implements Shape {",
+            "    @Override public void setWidth(int width) {}",
+            "    void callSite(int size) {",
+            "      // BUG: Diagnostic contains: must match parameter name `width`",
+            "      setWidth(size);",
+            "    }",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onIntermediateClass_overriddenFromUnannotatedRoot_succeeds() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  interface Root {",
+            "    void resize(int width, int height);",
+            "  }",
+            "  @ParametersMustMatchByName",
+            "  abstract static class Mid implements Root {",
+            "    @Override public void resize(int width, int height) {}",
+            "  }",
+            "  static class Leaf extends Mid {",
+            "    @Override public void resize(int width, int height) {}",
+            "  }",
+            "  void callSite(Mid mid, Leaf leaf, int height, int width) {",
+            "    mid.resize(height, width);",
+            "    leaf.resize(height, width);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onOneOfMultipleRootInterfaces_overriddenInSubclass_fails() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  @ParametersMustMatchByName",
+            "  interface RootA {",
+            "    void resize(int width, int height);",
+            "  }",
+            "  interface RootB {",
+            "    void resize(int width, int height);",
+            "  }",
+            "  static class Box implements RootA, RootB {",
+            "    @Override public void resize(int width, int height) {}",
+            "  }",
+            "  void callSite(Box box, int height, int width) {",
+            "    // BUG: Diagnostic contains: must match parameter name `width`",
+            "    box.resize(height, width);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onDirectOverrideMethod_wrongArgOrder_fails() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  interface Root {",
+            "    void resize(int width, int height);",
+            "  }",
+            "  static class Mid implements Root {",
+            "    @Override @ParametersMustMatchByName",
+            "    public void resize(int width, int height) {}",
+            "  }",
+            "  static class Leaf extends Mid {",
+            "    @Override public void resize(int width, int height) {}",
+            "  }",
+            "  void callSite(Root root, Mid mid, Leaf leaf, int height, int width) {",
+            "    root.resize(height, width);",
+            "    // BUG: Diagnostic contains: must match parameter name `width`",
+            "    mid.resize(height, width);",
+            "    // BUG: Diagnostic contains: must match parameter name `width`",
+            "    leaf.resize(height, width);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onPackage_overriddenFromUnannotatedPackage_succeeds() {
+    helper.addSourceLines(
+            "Base.java",
+            "package com.unannotated;",
+            "public class Base {",
+            "  public void resize(int width, int height) {}",
+            "}")
+        .addSourceLines(
+            "package-info.java",
+            "@com.google.mu.annotations.ParametersMustMatchByName",
+            "package com.annotated;")
+        .addSourceLines(
+            "Sub.java",
+            "package com.annotated;",
+            "import com.unannotated.Base;",
+            "public class Sub extends Base {",
+            "  @Override public void resize(int width, int height) {}",
+            "  void callSite(Sub sub, int height, int width) {",
+            "    sub.resize(height, width);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onPackage_rootInAnnotatedPackage_overriddenInUnannotatedPackage_fails() {
+    helper.addSourceLines(
+            "package-info.java",
+            "@com.google.mu.annotations.ParametersMustMatchByName",
+            "package com.annotated;")
+        .addSourceLines(
+            "Base.java",
+            "package com.annotated;",
+            "public class Base {",
+            "  public void resize(int width, int height) {}",
+            "}")
+        .addSourceLines(
+            "Sub.java",
+            "package com.unannotated;",
+            "import com.annotated.Base;",
+            "public class Sub extends Base {",
+            "  @Override public void resize(int width, int height) {}",
+            "  void callSite(Sub sub, int height, int width) {",
+            "    // BUG: Diagnostic contains: must match parameter name `width`",
+            "    sub.resize(height, width);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onRootMethod_overrideRenamesParameters_wrongOrderForRootNames_fails() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  interface Shape {",
+            "    @ParametersMustMatchByName",
+            "    void resize(int width, int height);",
+            "  }",
+            "  static class Box implements Shape {",
+            "    @Override public void resize(int height, int width) {}",
+            "  }",
+            "  void callSite(Box box, int height, int width) {",
+            "    // BUG: Diagnostic contains: must match parameter name `width`",
+            "    box.resize(height, width);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onRootMethod_overrideRenamesParameters_correctOrderForRootNames_succeeds() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  interface Shape {",
+            "    @ParametersMustMatchByName",
+            "    void resize(int width, int height);",
+            "  }",
+            "  static class Box implements Shape {",
+            "    @Override public void resize(int height, int width) {}",
+            "  }",
+            "  void callSite(Box box, int height, int width) {",
+            "    box.resize(width, height);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onRootInterface_callerInOverridingClass_distinctTypes_fails() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  @ParametersMustMatchByName",
+            "  interface Shape {",
+            "    void setWidth(int width);",
+            "  }",
+            "  static class Box implements Shape {",
+            "    @Override public void setWidth(int width) {}",
+            "    void callSite(int size) {",
+            "      // BUG: Diagnostic contains: must match parameter name `width`",
+            "      setWidth(size);",
+            "    }",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onRootInterface_callerInAnnotatedInterface_distinctTypes_succeeds() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  @ParametersMustMatchByName",
+            "  interface Shape {",
+            "    void setWidth(int width);",
+            "    default void callSite(int size) {",
+            "      setWidth(size);",
+            "    }",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onRootInterface_implementedByInheritedSuperclassMethod_fails() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  static class Base {",
+            "    public void resize(int width, int height) {}",
+            "  }",
+            "  @ParametersMustMatchByName",
+            "  interface Shape {",
+            "    void resize(int width, int height);",
+            "  }",
+            "  static class Sub extends Base implements Shape {",
+            "    void internalCallSite(int height, int width) {",
+            "      // BUG: Diagnostic contains: must match parameter name `width`",
+            "      resize(height, width);",
+            "    }",
+            "  }",
+            "  void callSite(Base base, Sub sub, int height, int width) {",
+            "    base.resize(height, width);",
+            "    // BUG: Diagnostic contains: must match parameter name `width`",
+            "    sub.resize(height, width);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onRootInterface_mergedWithUnannotatedInterfaceInSubinterface_fails() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  interface Plain {",
+            "    void resize(int width, int height);",
+            "  }",
+            "  @ParametersMustMatchByName",
+            "  interface Shape {",
+            "    void resize(int width, int height);",
+            "  }",
+            "  interface PlainShape extends Plain, Shape {}",
+            "  interface ShapePlain extends Shape, Plain {}",
+            "  void callSite(PlainShape plainShape, ShapePlain shapePlain, int height, int width) {",
+            "    // BUG: Diagnostic contains: must match parameter name `width`",
+            "    plainShape.resize(height, width);",
+            "    // BUG: Diagnostic contains: must match parameter name `width`",
+            "    shapePlain.resize(height, width);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onRootInterface_receiverIsBoundedTypeVariable_fails() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  static class Base {",
+            "    public void resize(int width, int height) {}",
+            "  }",
+            "  @ParametersMustMatchByName",
+            "  interface Shape {",
+            "    void resize(int width, int height);",
+            "  }",
+            "  static class Sub extends Base implements Shape {}",
+            "  <T extends Sub> void callSite(T sub, int height, int width) {",
+            "    // BUG: Diagnostic contains: must match parameter name `width`",
+            "    sub.resize(height, width);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onEnum_implicitValueOf_succeeds() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  @ParametersMustMatchByName",
+            "  enum Mode { ACTIVE, INACTIVE }",
+            "  Mode callSite(String str) {",
+            "    return Mode.valueOf(str);",
+            "  }",
+            "}")
+        .doTest();
+  }
+
+  @Test public void onEnum_userDefinedValueOfOverload_fails() {
+    helper.addSourceLines(
+            "Test.java",
+            "import com.google.mu.annotations.ParametersMustMatchByName;",
+            "class Test {",
+            "  @ParametersMustMatchByName",
+            "  enum Mode {",
+            "    ACTIVE, INACTIVE;",
+            "    static Mode valueOf(String name, String fallback) { return ACTIVE; }",
+            "  }",
+            "  Mode callSite(String name, String fallback) {",
+            "    // BUG: Diagnostic contains: must match parameter name `name`",
+            "    return Mode.valueOf(fallback, name);",
+            "  }",
+            "}")
+        .doTest();
+  }
 }
