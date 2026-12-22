@@ -361,6 +361,7 @@ abstract class CharInput {
   /** A fuse that will blow at excessive backtracking from recursive {@link Parser.Rule}s. */
   static final class BacktrackingFuse {
     private static final int MAX_BUDGET = maxBudget();
+    private static final int MAX_TRACKED_INDEXES = 4096;
 
     private int indexWatermark = -1;
     private int budget = MAX_BUDGET;
@@ -386,6 +387,8 @@ abstract class CharInput {
       }
       if (counts == null) {
         counts = new HashMap<>();
+      } else if (counts.size() >= MAX_TRACKED_INDEXES) {
+        counts.clear();
       }
       return ++counts.computeIfAbsent(index, k -> new int[1])[0] > reentryLimitPerIndex;
     }
