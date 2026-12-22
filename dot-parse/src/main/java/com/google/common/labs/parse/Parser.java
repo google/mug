@@ -2734,16 +2734,20 @@ public abstract non-sealed class Parser<T> implements Production<T> {
     if (symbols.size() == 1) {
       return "<" + symbols.iterator().next() + ">";
     }
-    Comparator<String> friendlyOrder = comparing((String s) -> {
-      if (s.equals("EOF")) return 5;
-      char c = s.charAt(0);
-      if (isLowerCase(c)) return 1;
-      if (isUpperCase(c)) return 2;
-      if (isDigit(c)) return 3;
-      return 4;
-    });
+    enum Category {
+      LOWERCASE, UPPERCASE, DIGIT, OTHER, EOF;
+
+      static Category categorize(String s) {
+        if (s.equals("EOF")) return EOF;
+        char c = s.charAt(0);
+        if (isLowerCase(c)) return LOWERCASE;
+        if (isUpperCase(c)) return UPPERCASE;
+        if (isDigit(c)) return DIGIT;
+        return OTHER;
+      }
+    }
     return symbols.stream()
-        .sorted(friendlyOrder.thenComparing(naturalOrder()))
+        .sorted(comparing(Category::categorize).thenComparing(naturalOrder()))
         .map(s -> s.equals(",") ? "comma (,)" : s)
         .collect(Joiner.on(", ").between("one of [", "]"));
   }
