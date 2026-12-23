@@ -17,6 +17,8 @@ package com.google.common.labs.parse;
 
 import static com.google.common.labs.parse.Utils.checkArgument;
 import static com.google.mu.util.stream.MoreStreams.iterateOnce;
+import static java.lang.Math.max;
+import static java.lang.Math.min;
 import static java.util.Objects.requireNonNull;
 
 import com.google.common.labs.regex.RegexPattern;
@@ -25,8 +27,6 @@ import com.google.mu.util.Substring;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -360,46 +360,29 @@ abstract class CharInput {
 
   /** A fuse that will blow at excessive backtracking from recursive {@link Parser.Rule}s. */
   static final class BacktrackingFuse {
-    private static final int MAX_BUDGET = maxBudget();
-    private static final int MAX_TRACKED_INDEXES = 8192;
+    private static final int MIN_RESCANNED_CHARS = 5000;
+    private static final int MAX_RESCANS = 100;
 
-    private int indexWatermark = -1;
-    private int budget = MAX_BUDGET;
-    private Map<Integer, int[]> counts;
+    private int low = Integer.MAX_VALUE;
+    private int high;
+    private int cursor;
+    private long rescanned;
 
-    /// Records a [Parser.Rule] entry at `index` and returns true if it trips the fuse.
+    /// Records the start or end `index` of a [Parser.Rule] match attempt and returns true if it
+    /// trips the fuse.
     ///
-    /// Entries are paid from a budget that refills as rules start further into the input. With the
-    /// budget used up, entries are counted per index instead.
+    /// Moving forward over characters that have been seen before counts as rescanning. The fuse
+    /// blows when the characters backtracked over have been rescanned too many times on average.
     boolean blowsAt(int index) {
-      int reentryLimitPerIndex = 100;
-      if (index > indexWatermark) {
-        long refill = ((long) index - indexWatermark) * reentryLimitPerIndex;
-        budget = (int) Math.min(MAX_BUDGET, budget + refill);
-        indexWatermark = index;
-        if (budget == MAX_BUDGET) {
-          counts = null;
-        }
+      if (index > cursor) { // rescanning forward
+        assert high >= cursor;
+        rescanned += min(high, index) - cursor;
+      } else if (index < cursor) {  // backtracks
+        low = min(low, index);
       }
-      if (budget > 0) {
-        --budget;
-        return false;
-      }
-      if (counts == null) {
-        counts = new HashMap<>();
-      } else if (counts.size() >= MAX_TRACKED_INDEXES) {
-        counts.clear();
-      }
-      return ++counts.computeIfAbsent(index, k -> new int[1])[0] > reentryLimitPerIndex;
-    }
-
-    @SuppressWarnings("AssignmentExpression")
-    private static int maxBudget() {
-      int budget = 1000;
-      // With assertions enabled (usually in tests), use a tiny budget so that entries are counted
-      // per index almost at once, and poorly factored grammars are caught on small inputs.
-      assert (budget = 2) >= 0;
-      return budget;
+      high = max(high, index);
+      cursor = index;
+      return rescanned > MIN_RESCANNED_CHARS && rescanned > (long) MAX_RESCANS * (high - low);
     }
   }
 }
