@@ -7641,6 +7641,24 @@ public class ParserTest {
   }
 
   @Test(timeout = 2000)
+  public void define_wideExponentialBacktracking_thousandsOfSiblings_failsFast() {
+    Parser<String> parser = define(
+        body -> {
+          Parser<String> siblings = body.atLeastOnceDelimitedBy(",", joining(","));
+          return anyOf(
+              siblings.between("(", ")").followedBy("."),
+              siblings.between("(", ")"),
+              digits());
+        });
+
+    // Each pass enters 6,000 positions, which the fuse must remember until the next pass.
+    String input = "(".repeat(9) + "1,".repeat(5999) + "1" + ")".repeat(9);
+    ParseException thrown = assertThrows(ParseException.class, () -> parser.parse(input));
+    assertThat(thrown).hasMessageThat().contains("at 1:");
+    assertThat(thrown).hasMessageThat().contains("excessive backtracking");
+  }
+
+  @Test(timeout = 2000)
   public void rule_highMaxRecursionDepth_doesNotRelaxBacktrackingCap() {
     Rule<String> rule = new Rule<>(500);
     Parser<String> siblings = rule.atLeastOnceDelimitedBy(",", joining(","));
