@@ -1683,7 +1683,7 @@ public final class SafeSql {
   }
 
   private static StringFormat.Interpolator<SafeSql> interpolatorFor(String template) {
-    boolean hasSingleQuote = template.indexOf('\'') >= 0;
+    boolean hasSingleQuote = template.contains("'");
     return new StringFormat.Interpolator<SafeSql>() {
       @LazyInit private TemplatePlaceholdersContext context;
       @LazyInit private SqlTextOutline outline;
