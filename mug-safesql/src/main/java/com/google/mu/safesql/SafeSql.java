@@ -68,7 +68,6 @@ import com.google.mu.util.BiOptional;
 import com.google.mu.util.CharPredicate;
 import com.google.mu.util.Optionals;
 import com.google.mu.util.StringFormat;
-import com.google.mu.util.StringFormat.Interpolator;
 import com.google.mu.util.StringFormat.Template;
 import com.google.mu.util.Substring;
 import com.google.mu.util.stream.BiStream;
@@ -606,7 +605,7 @@ public final class SafeSql {
    * <p>The returned template is immutable and thread safe.
    */
   public static Template<SafeSql> template(@CompileTimeConstant String template) {
-    return new SqlInterpolator(template).asTemplate();
+    return StringFormat.template(template, interpolatorFor(template));
   }
 
   /**
@@ -1683,239 +1682,232 @@ public final class SafeSql {
     return statement;
   }
 
-  private static final class SqlInterpolator implements Interpolator<SafeSql> {
-    private final String template;
-    @LazyInit private TemplatePlaceholdersContext context;
-    @LazyInit private SqlTextOutline outline;
+  private static StringFormat.Interpolator<SafeSql> interpolatorFor(String template) {
+    return new StringFormat.Interpolator<SafeSql>() {
+      @LazyInit private TemplatePlaceholdersContext context;
+      @LazyInit private SqlTextOutline outline;
 
-    SqlInterpolator(String template) {
-      this.template = template;
-    }
+      @Override public SafeSql interpolate(
+          List<String> fragments, BiStream<Substring.Match, Object> placeholders) {
+        TemplateFragmentScanner scanner = new TemplateFragmentScanner(fragments);
+        Builder builder = new Builder();
+        class Liker {
+          BiOptional<String, String> like(Substring.Match placeholder) {
+            return biStream(allowedAffixes())
+                .mapValuesIfPresent(prefix -> suffixIfLikedStartingWith(prefix, placeholder))
+                .findFirst();
+          }
 
-    Template<SafeSql> asTemplate() {
-      return StringFormat.template(template, this);
-    }
+          private Optional<String> suffixIfLikedStartingWith(
+              String prefix, Substring.Match placeholder) {
+            String left = "'" + prefix;
+            // ILIKE is the case-insensitive variant in PostgreSQL, H2 and CockroachDB.
+            String operator =
+                context().lookbehind("LIKE " + left, placeholder)
+                    ? "LIKE"
+                    : context().lookbehind("ILIKE " + left, placeholder) ? "ILIKE" : null;
+            return Optionals.optionally(
+                operator != null,
+                () -> {
+                  context().rejectEscapeAfter(placeholder);
+                  return biStream(allowedAffixes())
+                      .mapKeysIfPresent(
+                          suffix -> scanner.nextFragmentIfQuoted(left, placeholder, suffix + "'"))
+                      .findFirst()
+                      .peek((fragment, suffix) -> builder.appendSql(fragment))
+                      .map((fragment, suffix) -> suffix)
+                      .orElseThrow(() ->
+                          new IllegalArgumentException(
+                              "unsupported wildcard in " + operator + " " + left + placeholder));
+                });
+          }
 
-    @Override public SafeSql interpolate(
-        List<String> fragments, BiStream<Substring.Match, Object> placeholders) {
-      TemplateFragmentScanner scanner = new TemplateFragmentScanner(fragments);
-      Builder builder = new Builder();
-      class Liker {
-        BiOptional<String, String> like(Substring.Match placeholder) {
-          return biStream(allowedAffixes())
-              .mapValuesIfPresent(prefix -> suffixIfLikedStartingWith(prefix, placeholder))
-              .findFirst();
+          private Stream<String> allowedAffixes() {
+            return Stream.of("%", "_", "");
+          }
         }
-
-        private Optional<String> suffixIfLikedStartingWith(
-            String prefix, Substring.Match placeholder) {
-          String left = "'" + prefix;
-          // ILIKE is the case-insensitive variant in PostgreSQL, H2 and CockroachDB.
-          String operator =
-              context().lookbehind("LIKE " + left, placeholder)
-                  ? "LIKE"
-                  : context().lookbehind("ILIKE " + left, placeholder) ? "ILIKE" : null;
-          return Optionals.optionally(
-              operator != null,
-              () -> {
-                context().rejectEscapeAfter(placeholder);
-                return biStream(allowedAffixes())
-                    .mapKeysIfPresent(
-                        suffix -> scanner.nextFragmentIfQuoted(left, placeholder, suffix + "'"))
-                    .findFirst()
-                    .peek((fragment, suffix) -> builder.appendSql(fragment))
-                    .map((fragment, suffix) -> suffix)
-                    .orElseThrow(() ->
-                        new IllegalArgumentException(
-                            "unsupported wildcard in " + operator + " " + left + placeholder));
-              });
-        }
-
-        private Stream<String> allowedAffixes() {
-          return Stream.of("%", "_", "");
-        }
-      }
-      placeholders.forEach((placeholder, value) -> {
-        checkMisuse(placeholder, value);
-        class SanityChecker {
-          SafeSql subqueryOrParameter(CharSequence name, Object param) {
-            checkArgument(param != null, "%s must not be null", name);
-            if (param instanceof SafeSql) {
-              validateSubqueryPlaceholder(placeholder);
-              return (SafeSql) param;
+        placeholders.forEach((placeholder, value) -> {
+          checkMisuse(placeholder, value);
+          class SanityChecker {
+            SafeSql subqueryOrParameter(CharSequence name, Object param) {
+              checkArgument(param != null, "%s must not be null", name);
+              if (param instanceof SafeSql) {
+                validateSubqueryPlaceholder(placeholder);
+                return (SafeSql) param;
+              }
+              String enclosedBy = outline().getEnclosedBy(placeholder);
+              checkArgument(
+                  enclosedBy.isEmpty(),
+                  "Placeholder %s cannot be a JDBC parameter when enclosed by %s",
+                  placeholder, enclosedBy);
+              return PARAM.with(param);
             }
+          }
+          String paramName = placeholder.skip(1, 1).toString().trim();
+          Substring.Match conditional = first("->").in(paramName).orElse(null);
+          if (conditional != null) {
+            checkArgument(
+                !placeholder.isImmediatelyBetween("`", "`"),
+                "boolean placeholder {%s->} shouldn't be backtick quoted", conditional.before());
+            checkArgument(
+                !placeholder.isImmediatelyBetween("\"", "\""),
+                "boolean placeholder {%s->} shouldn't be double quoted", conditional.before());
+            if (OPTIONAL_PARAMETER.in(conditional.before()).isPresent()) {
+              if (value == null) {
+                // {foo? -> foo?} is a common pattern for guards by nullable parameter
+                String rhsIgnored = validateOptionalOperatorRhs(conditional);
+                builder.appendSql(scanner.nextFragment());
+                return;
+              }
+              if (value instanceof Boolean) { // e.g. {enable_foo? -> , foo}
+                builder.appendSql(scanner.nextFragment());
+                if ((Boolean) value) {
+                  builder.appendSql(conditional.after().trim());
+                }
+                return;
+              }
+              if (value instanceof Number || value instanceof UUID || value.getClass().isArray()
+                  || PACKAGES_ALLOWING_NULLABLE_ARGS.contains(
+                      value.getClass().getPackageName())) {
+                String rhs = validateOptionalOperatorRhs(conditional);
+                builder.appendSql(scanner.nextFragment()).addSubQuery(innerSubquery(rhs, value));
+                return;
+              }
+            }
+            checkArgument(
+                value != null,
+                "boolean placeholder {%s->} cannot be used with a null value",
+                conditional.before());
+            if (value instanceof Optional) {
+              String rhs = validateOptionalOperatorRhs(conditional);
+              builder.appendSql(scanner.nextFragment());
+              ((Optional<?>) value)
+                  .map(present -> innerSubquery(rhs, present))
+                  .ifPresent(builder::addSubQuery);
+              return;
+            }
+            if (value instanceof Collection) {
+              String rhs = validateOptionalOperatorRhs(conditional);
+              builder.appendSql(scanner.nextFragment());
+              Collection<?> collectionValue = ((Collection<?>) value);
+              if (!collectionValue.isEmpty()) {
+                builder.addSubQuery(innerSubquery(rhs, collectionValue));
+              }
+              return;
+            }
+            checkArgument(
+                value instanceof Boolean,
+                "conditional placeholder {%s->} can only be used with a boolean, Optional or"
+                    + " Collection value; %s encountered.",
+                conditional.before(), value.getClass().getName());
+            builder.appendSql(scanner.nextFragment());
+            if ((Boolean) value) {
+              builder.appendSql(conditional.after().trim());
+            }
+            return;
+          }
+          rejectQuestionMark(paramName);
+          checkArgument(
+              !(value instanceof Optional),
+              "%s: optional parameter not supported. "
+                  + "Consider using the {%s? -> ...} syntax, or SafeSql.when()?",
+              paramName, paramName);
+          if (value instanceof Iterable) {
+            Iterator<?> elements = ((Iterable<?>) value).iterator();
+            checkArgument(
+                elements.hasNext(),
+                "%s cannot be empty list. To guard against empty list, consider using {%s? -> }"
+                    + " syntax.",
+                placeholder, paramName);
+            if (placeholder.isImmediatelyBetween("'", "'")
+                && context().lookaround("IN ('", placeholder, "')")
+                && scanner
+                    .nextFragmentIfQuoted("'", placeholder, "'")
+                    .map(builder::appendSql)
+                    .isPresent()) {
+              builder.addSubQuery(
+                  eachPlaceholderValue(placeholder, elements)
+                      .mapToObj(SafeSql::mustBeString)
+                      .map(PARAM::with)
+                      .collect(joining(", ")));
+              return;
+            }
+            builder.appendSql(scanner.nextFragment());
+            if (placeholder.isImmediatelyBetween("`", "`")) {
+              builder.appendSql(
+                  eachPlaceholderValue(placeholder, elements)
+                      .mapToObj(SafeSql::mustBeIdentifier)
+                      .collect(Collectors.joining("`, `")));
+            } else if (placeholder.isImmediatelyBetween("\"", "\"")) {
+              builder.appendSql(
+                  eachPlaceholderValue(placeholder, elements)
+                      .mapToObj(SafeSql::mustBeIdentifier)
+                      .collect(Collectors.joining("\", \"")));
+            } else {
+              builder.addSubQuery(
+                  eachPlaceholderValue(placeholder, elements)
+                      .mapToObj(new SanityChecker()::subqueryOrParameter)
+                      .collect(joining(", ")));
+            }
+          } else if (value instanceof SafeSql) {
+            builder.appendSql(scanner.nextFragment()).addSubQuery((SafeSql) value);
+            validateSubqueryPlaceholder(placeholder);
+          } else if (scanner
+              .nextFragmentIfQuoted("`", placeholder, "`")
+              .map(builder::appendSql)
+              .isPresent()) {
+            String identifier = mustBeIdentifier("`" + placeholder + "`", value);
+            checkArgument(identifier.length() > 0, "`%s` cannot be empty", placeholder);
+            builder.appendSql("`" + identifier + "`");
+          } else if (scanner
+              .nextFragmentIfQuoted("\"", placeholder, "\"")
+              .map(builder::appendSql)
+              .isPresent()) {
+            String identifier = mustBeIdentifier("\"" + placeholder + "\"", value);
+            checkArgument(identifier.length() > 0, "\"%s\" cannot be empty", placeholder);
+            builder.appendSql("\"" + identifier + "\"");
+          } else if (scanner
+              .nextFragmentIfQuoted("'", placeholder, "'")
+              .map(builder::appendSql)
+              .isPresent()) {
+            builder.addParameter(mustBeString("'" + placeholder + "'", value));
+          } else if (new Liker()
+              .like(placeholder)
+              .map((prefix, suffix) -> builder.addParameter(
+                  prefix + escapeLikeWildcards(mustBeString(placeholder, value)) + suffix))
+              .isPresent()) {
+            builder.appendSql(" ESCAPE '^'");
+          } else {
+            checkMissingPlaceholderQuotes(placeholder);
+            // Must come after the Liker branch: LIKE '%{foo}%' is enclosed by ' too,
+            // but is legitimately turned into a parameter by Liker.
             String enclosedBy = outline().getEnclosedBy(placeholder);
             checkArgument(
                 enclosedBy.isEmpty(),
                 "Placeholder %s cannot be a JDBC parameter when enclosed by %s",
                 placeholder, enclosedBy);
-            return PARAM.with(param);
+            builder.appendSql(scanner.nextFragment()).addParameter(value);
           }
-        }
-        String paramName = placeholder.skip(1, 1).toString().trim();
-        Substring.Match conditional = first("->").in(paramName).orElse(null);
-        if (conditional != null) {
-          checkArgument(
-              !placeholder.isImmediatelyBetween("`", "`"),
-              "boolean placeholder {%s->} shouldn't be backtick quoted", conditional.before());
-          checkArgument(
-              !placeholder.isImmediatelyBetween("\"", "\""),
-              "boolean placeholder {%s->} shouldn't be double quoted", conditional.before());
-          if (OPTIONAL_PARAMETER.in(conditional.before()).isPresent()) {
-            if (value == null) {
-              // {foo? -> foo?} is a common pattern for guards by nullable parameter
-              String rhsIgnored = validateOptionalOperatorRhs(conditional);
-              builder.appendSql(scanner.nextFragment());
-              return;
-            }
-            if (value instanceof Boolean) { // e.g. {enable_foo? -> , foo}
-              builder.appendSql(scanner.nextFragment());
-              if ((Boolean) value) {
-                builder.appendSql(conditional.after().trim());
-              }
-              return;
-            }
-            if (value instanceof Number || value instanceof UUID || value.getClass().isArray()
-                || PACKAGES_ALLOWING_NULLABLE_ARGS.contains(
-                    value.getClass().getPackageName())) {
-              String rhs = validateOptionalOperatorRhs(conditional);
-              builder.appendSql(scanner.nextFragment()).addSubQuery(innerSubquery(rhs, value));
-              return;
-            }
-          }
-          checkArgument(
-              value != null,
-              "boolean placeholder {%s->} cannot be used with a null value",
-              conditional.before());
-          if (value instanceof Optional) {
-            String rhs = validateOptionalOperatorRhs(conditional);
-            builder.appendSql(scanner.nextFragment());
-            ((Optional<?>) value)
-                .map(present -> innerSubquery(rhs, present))
-                .ifPresent(builder::addSubQuery);
-            return;
-          }
-          if (value instanceof Collection) {
-            String rhs = validateOptionalOperatorRhs(conditional);
-            builder.appendSql(scanner.nextFragment());
-            Collection<?> collectionValue = ((Collection<?>) value);
-            if (!collectionValue.isEmpty()) {
-              builder.addSubQuery(innerSubquery(rhs, collectionValue));
-            }
-            return;
-          }
-          checkArgument(
-              value instanceof Boolean,
-              "conditional placeholder {%s->} can only be used with a boolean, Optional or"
-                  + " Collection value; %s encountered.",
-              conditional.before(), value.getClass().getName());
-          builder.appendSql(scanner.nextFragment());
-          if ((Boolean) value) {
-            builder.appendSql(conditional.after().trim());
-          }
-          return;
-        }
-        rejectQuestionMark(paramName);
-        checkArgument(
-            !(value instanceof Optional),
-            "%s: optional parameter not supported. "
-                + "Consider using the {%s? -> ...} syntax, or SafeSql.when()?",
-            paramName, paramName);
-        if (value instanceof Iterable) {
-          Iterator<?> elements = ((Iterable<?>) value).iterator();
-          checkArgument(
-              elements.hasNext(),
-              "%s cannot be empty list. To guard against empty list, consider using {%s? -> }"
-                  + " syntax.",
-              placeholder, paramName);
-          if (placeholder.isImmediatelyBetween("'", "'")
-              && context().lookaround("IN ('", placeholder, "')")
-              && scanner
-                  .nextFragmentIfQuoted("'", placeholder, "'")
-                  .map(builder::appendSql)
-                  .isPresent()) {
-            builder.addSubQuery(
-                eachPlaceholderValue(placeholder, elements)
-                    .mapToObj(SafeSql::mustBeString)
-                    .map(PARAM::with)
-                    .collect(joining(", ")));
-            return;
-          }
-          builder.appendSql(scanner.nextFragment());
-          if (placeholder.isImmediatelyBetween("`", "`")) {
-            builder.appendSql(
-                eachPlaceholderValue(placeholder, elements)
-                    .mapToObj(SafeSql::mustBeIdentifier)
-                    .collect(Collectors.joining("`, `")));
-          } else if (placeholder.isImmediatelyBetween("\"", "\"")) {
-            builder.appendSql(
-                eachPlaceholderValue(placeholder, elements)
-                    .mapToObj(SafeSql::mustBeIdentifier)
-                    .collect(Collectors.joining("\", \"")));
-          } else {
-            builder.addSubQuery(
-                eachPlaceholderValue(placeholder, elements)
-                    .mapToObj(new SanityChecker()::subqueryOrParameter)
-                    .collect(joining(", ")));
-          }
-        } else if (value instanceof SafeSql) {
-          builder.appendSql(scanner.nextFragment()).addSubQuery((SafeSql) value);
-          validateSubqueryPlaceholder(placeholder);
-        } else if (scanner
-            .nextFragmentIfQuoted("`", placeholder, "`")
-            .map(builder::appendSql)
-            .isPresent()) {
-          String identifier = mustBeIdentifier("`" + placeholder + "`", value);
-          checkArgument(identifier.length() > 0, "`%s` cannot be empty", placeholder);
-          builder.appendSql("`" + identifier + "`");
-        } else if (scanner
-            .nextFragmentIfQuoted("\"", placeholder, "\"")
-            .map(builder::appendSql)
-            .isPresent()) {
-          String identifier = mustBeIdentifier("\"" + placeholder + "\"", value);
-          checkArgument(identifier.length() > 0, "\"%s\" cannot be empty", placeholder);
-          builder.appendSql("\"" + identifier + "\"");
-        } else if (scanner
-            .nextFragmentIfQuoted("'", placeholder, "'")
-            .map(builder::appendSql)
-            .isPresent()) {
-          builder.addParameter(mustBeString("'" + placeholder + "'", value));
-        } else if (new Liker()
-            .like(placeholder)
-            .map((prefix, suffix) -> builder.addParameter(
-                prefix + escapeLikeWildcards(mustBeString(placeholder, value)) + suffix))
-            .isPresent()) {
-          builder.appendSql(" ESCAPE '^'");
-        } else {
-          checkMissingPlaceholderQuotes(placeholder);
-          // Must come after the Liker branch: LIKE '%{foo}%' is enclosed by ' too,
-          // but is legitimately turned into a parameter by Liker.
-          String enclosedBy = outline().getEnclosedBy(placeholder);
-          checkArgument(
-              enclosedBy.isEmpty(),
-              "Placeholder %s cannot be a JDBC parameter when enclosed by %s",
-              placeholder, enclosedBy);
-          builder.appendSql(scanner.nextFragment()).addParameter(value);
-        }
-      });
-      return builder.appendSql(scanner.nextFragment()).build();
-    }
-
-    private TemplatePlaceholdersContext context() {
-      TemplatePlaceholdersContext result = context;
-      if (result == null) {
-        context = result = new TemplatePlaceholdersContext(template);
+        });
+        return builder.appendSql(scanner.nextFragment()).build();
       }
-      return result;
-    }
 
-    private SqlTextOutline outline() {
-      SqlTextOutline result = outline;
-      if (result == null) {
-        outline = result = new SqlTextOutline(template);
+      private TemplatePlaceholdersContext context() {
+        TemplatePlaceholdersContext result = context;
+        if (result == null) {
+          context = result = new TemplatePlaceholdersContext(template);
+        }
+        return result;
       }
-      return result;
-    }
+
+      private SqlTextOutline outline() {
+        SqlTextOutline result = outline;
+        if (result == null) {
+          outline = result = new SqlTextOutline(template);
+        }
+        return result;
+      }
+    };
   }
 
   private static String validateOptionalOperatorRhs(Substring.Match operator) {
@@ -1937,13 +1929,13 @@ public final class SafeSql {
 
   @SuppressWarnings("StringFormatArgsCheck")
   private static SafeSql innerSubquery(String optionalTemplate, Object arg) {
-    SqlInterpolator interpolator = new SqlInterpolator(
+    String template =
         OPTIONAL_PARAMETER
             .repeatedly()
-            .replaceAllFrom(optionalTemplate, p -> "{" + p.skip(0, 1) + "}"));
+            .replaceAllFrom(optionalTemplate, p -> "{" + p.skip(0, 1) + "}");
     Object[] innerArgs =
         OPTIONAL_PARAMETER.repeatedly().match(optionalTemplate).map(m -> arg).toArray();
-    return interpolator.asTemplate().with(innerArgs);
+    return StringFormat.template(template, interpolatorFor(template)).with(innerArgs);
   }
 
   private static void checkMisuse(Substring.Match placeholder, Object value) {
