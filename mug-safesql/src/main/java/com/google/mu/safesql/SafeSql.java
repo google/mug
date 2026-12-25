@@ -1683,6 +1683,7 @@ public final class SafeSql {
   }
 
   private static StringFormat.Interpolator<SafeSql> interpolatorFor(String template) {
+    boolean hasSingleQuote = template.indexOf('\'') >= 0;
     return new StringFormat.Interpolator<SafeSql>() {
       @LazyInit private TemplatePlaceholdersContext context;
       @LazyInit private SqlTextOutline outline;
@@ -1871,11 +1872,12 @@ public final class SafeSql {
               .map(builder::appendSql)
               .isPresent()) {
             builder.addParameter(mustBeString("'" + placeholder + "'", value));
-          } else if (new Liker()
-              .like(placeholder)
-              .map((prefix, suffix) -> builder.addParameter(
-                  prefix + escapeLikeWildcards(mustBeString(placeholder, value)) + suffix))
-              .isPresent()) {
+          } else if (hasSingleQuote
+              && new Liker()
+                  .like(placeholder)
+                  .map((prefix, suffix) -> builder.addParameter(
+                      prefix + escapeLikeWildcards(mustBeString(placeholder, value)) + suffix))
+                  .isPresent()) {
             builder.appendSql(" ESCAPE '^'");
           } else {
             checkMissingPlaceholderQuotes(placeholder);
