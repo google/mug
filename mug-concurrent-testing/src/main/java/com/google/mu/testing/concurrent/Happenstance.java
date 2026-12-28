@@ -16,6 +16,7 @@ import java.util.concurrent.locks.LockSupport;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import com.google.errorprone.annotations.FormatMethod;
 import com.google.errorprone.annotations.ThreadSafe;
+import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.util.graph.Walker;
 import com.google.mu.util.stream.BiStream;
 import com.google.mu.util.stream.Joiner;
@@ -71,7 +72,7 @@ public final class Happenstance<K> {
   private static final int SPIN_THRESHOLD = 1000;
   private static final int YIELD_THRESHOLD = SPIN_THRESHOLD + 100;
   private static final long PARK_NANOS = 50_000;
-  private final Map<K, Integer> pointToIndex;
+  @ImmutableInstance private final Map<K, Integer> pointToIndex;
   private final int[][] predecessors;
   private final int[] checkInStatus; // 1 if checked in.
 

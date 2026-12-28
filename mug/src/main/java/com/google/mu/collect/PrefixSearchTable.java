@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 
+import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.util.stream.BiStream;
 import com.google.mu.util.stream.MoreStreams;
 
@@ -40,9 +41,9 @@ import com.google.mu.util.stream.MoreStreams;
  * @since 7.1
  */
 public final class PrefixSearchTable<K, V> {
-  private final Map<K, Node<K, V>> nodes;
+  @ImmutableInstance private final Map<K, Node<K, V>> nodes;
 
-  private PrefixSearchTable(Map<K, Node<K, V>> nodes) {
+  private PrefixSearchTable(@ImmutableInstance Map<K, Node<K, V>> nodes) {
     this.nodes = nodes;
   }
 
@@ -168,9 +169,9 @@ public final class PrefixSearchTable<K, V> {
 
   private static class Node<K, V> {
     private final V value;
-    private final Map<K, Node<K, V>> children;
+    @ImmutableInstance private final Map<K, Node<K, V>> children;
 
-    private Node(V value, Map<K, Node<K, V>> children) {
+    private Node(V value, @ImmutableInstance Map<K, Node<K, V>> children) {
       this.value = value;
       this.children = children;
     }

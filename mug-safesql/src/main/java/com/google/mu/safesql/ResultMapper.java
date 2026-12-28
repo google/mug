@@ -47,6 +47,7 @@ import java.util.NavigableMap;
 import java.util.Set;
 
 import com.google.errorprone.annotations.CheckReturnValue;
+import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.util.CaseBreaker;
 
 /**
@@ -140,7 +141,7 @@ abstract class ResultMapper<T> {
   private static final class Creator<T> {
     private final Constructor<T> constructor;
     private final List<Class<?>> paramTypes;
-    private final List<String> canonicalColumnNames;
+    @ImmutableInstance private final List<String> canonicalColumnNames;
 
     Creator(Constructor<T> constructor) {
       this.constructor = constructor;

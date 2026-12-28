@@ -23,6 +23,7 @@ import static java.util.Comparator.reverseOrder;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import com.google.errorprone.annotations.Immutable;
 import com.google.errorprone.annotations.concurrent.LazyInit;
+import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.collect.ImmutableBitSet;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -263,7 +264,9 @@ record PrefixPruneTree<V>(@SuppressWarnings("Immutable") List<V> survivors, Trie
 
     Survivors<V> excluding(Set<? super V> blocked) {
       if (blocked.isEmpty() || ordered.isEmpty()) return this;
-      return new Survivors<>(filter(ordered, v -> !blocked.contains(v.value)));
+      @SuppressWarnings("ImmutableInstanceCheck") // not modified while building the tree
+      @ImmutableInstance List<Ordered<V>> unchanging = ordered;
+      return new Survivors<>(filter(unchanging, v -> !blocked.contains(v.value)));
     }
 
     boolean isEmpty() {

@@ -24,6 +24,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -110,14 +111,14 @@ public class MoreCollectionsFilterTest {
   @Test public void filter_sizeSixtyFour_allMatch_returnsSameInstance() {
     Integer[] array = new Integer[64];
     Arrays.fill(array, 1);
-    List<Integer> list = Arrays.asList(array);
+    List<Integer> list = List.copyOf(Arrays.asList(array));
     assertThat(filter(list, x -> true)).isSameInstanceAs(list);
   }
 
   @Test public void filter_sizeSixtyFour_predicateEvaluatedExactlyOnce() {
     Integer[] array = new Integer[64];
     Arrays.fill(array, 1);
-    List<Integer> list = Arrays.asList(array);
+    List<Integer> list = List.copyOf(Arrays.asList(array));
     AtomicInteger count = new AtomicInteger();
     List<Integer> filtered = filter(list, x -> {
       count.incrementAndGet();
@@ -130,7 +131,7 @@ public class MoreCollectionsFilterTest {
   @Test public void filter_sizeSixtyFive_allMatch_returnsSameInstance() {
     Integer[] array = new Integer[65];
     Arrays.fill(array, 1);
-    List<Integer> list = Arrays.asList(array);
+    List<Integer> list = List.copyOf(Arrays.asList(array));
     assertThat(filter(list, x -> true)).isSameInstanceAs(list);
   }
 
@@ -138,7 +139,7 @@ public class MoreCollectionsFilterTest {
     Integer[] array = new Integer[65];
     Arrays.fill(array, 1);
     array[0] = -1;
-    List<Integer> list = Arrays.asList(array);
+    List<Integer> list = List.copyOf(Arrays.asList(array));
     List<Integer> filtered = filter(list, x -> x > 0);
     assertThat(filtered).hasSize(64);
   }
@@ -165,12 +166,13 @@ public class MoreCollectionsFilterTest {
   }
 
   @Test public void filter_supportsNullElements() {
-    List<String> list = Arrays.asList("foo", null, "bar");
+    List<String> list = Stream.of("foo", null, "bar").collect(toList());
     assertThat(filter(list, x -> x == null || x.startsWith("f")))
         .containsExactly("foo", null)
         .inOrder();
   }
 
+  @SuppressWarnings("ImmutableInstanceCheck") // deliberately not a RandomAccess list
   @Test public void filter_nonRandomAccessList() {
     List<Integer> list = new LinkedList<>(List.of(1, -2, 3, -4, 5));
     assertThat(filter(list, x -> x > 0)).containsExactly(1, 3, 5).inOrder();

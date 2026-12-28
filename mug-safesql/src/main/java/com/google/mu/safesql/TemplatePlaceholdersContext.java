@@ -28,6 +28,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.google.errorprone.annotations.Immutable;
+import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.util.Substring;
 import com.google.mu.util.stream.BiStream;
 
@@ -39,9 +40,9 @@ final class TemplatePlaceholdersContext {
           .collect(firstOccurrence())
           .repeatedly();
   @SuppressWarnings("Immutable")  // It's an immutable list
-  private final List<Substring.Match> allTokens;
+  @ImmutableInstance private final List<Substring.Match> allTokens;
   @SuppressWarnings("Immutable")  // It's an immutable map
-  private final Map<Integer, Integer> charIndexToTokenIndex;
+  @ImmutableInstance private final Map<Integer, Integer> charIndexToTokenIndex;
 
   TemplatePlaceholdersContext(String template) {
     this.allTokens = TOKENS.match(template).collect(toList());

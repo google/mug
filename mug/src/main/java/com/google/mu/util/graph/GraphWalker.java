@@ -36,6 +36,8 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
+import com.google.mu.annotations.ImmutableInstance;
+
 /**
  * Walker for graph topology (see {@link Walker#inGraph Walker.inGraph()}).
  *
@@ -140,6 +142,7 @@ public abstract class GraphWalker<N> extends Walker<N> {
    * @since 4.3
    */
   @SafeVarargs
+  @ImmutableInstance
   public final List<N> topologicalOrderFrom(N... startNodes) {
     return topologicalOrderFrom(nonNullList(startNodes));
   }
@@ -158,6 +161,7 @@ public abstract class GraphWalker<N> extends Walker<N> {
    * @throws CyclicGraphException if the graph has cycles.
    * @since 4.3
    */
+  @ImmutableInstance
   public final List<N> topologicalOrderFrom(Iterable<? extends N> startNodes) {
     return start().topologicalOrder(startNodes);
   }
@@ -316,6 +320,7 @@ public abstract class GraphWalker<N> extends Walker<N> {
       return false;
     }
 
+    @ImmutableInstance
     List<N> topologicalOrder(Iterable<? extends N> startNodes) {
       CycleTracker cycleDetector = new CycleTracker();
       try (Stream<N> postOrder = cycleDetector.startPostOrder(
@@ -323,7 +328,9 @@ public abstract class GraphWalker<N> extends Walker<N> {
           path -> {
             throw new CyclicGraphException(path);
           })) {
-        return postOrder.collect(toListAndThen(Collections::reverse));
+        @SuppressWarnings("ImmutableInstanceCheck") // reverse() doesn't retain the backing list
+        @ImmutableInstance List<N> order = postOrder.collect(toListAndThen(Collections::reverse));
+        return order;
       }
     }
 

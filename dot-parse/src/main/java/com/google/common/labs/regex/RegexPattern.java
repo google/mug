@@ -24,6 +24,7 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
 import com.google.common.labs.parse.Parser;
+import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.annotations.ParametersMustMatchByName;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -890,6 +891,7 @@ public sealed interface RegexPattern {
       return javaStyleName;
     }
 
+    @ImmutableInstance
     public Set<String> names() {
       return Stream.of(posixName, javaStyleName).collect(toUnmodifiableSet());
     }

@@ -34,6 +34,7 @@ import com.google.cloud.spanner.Value;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import com.google.errorprone.annotations.CompileTimeConstant;
 import com.google.errorprone.annotations.Immutable;
+import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.annotations.TemplateFormatMethod;
 import com.google.mu.annotations.TemplateString;
 import com.google.mu.annotations.TemplateStringArgsMustBeQuoted;
@@ -303,13 +304,13 @@ public final class ParameterizedQuery {
   private final String sql;
 
   @SuppressWarnings("Immutable") // it's an immutable list
-  private final List<Parameter> parameters;
+  @ImmutableInstance private final List<Parameter> parameters;
 
   private ParameterizedQuery(String sql) {
     this(sql, emptyList());
   }
 
-  private ParameterizedQuery(String sql, List<Parameter> parameters) {
+  private ParameterizedQuery(String sql, @ImmutableInstance List<Parameter> parameters) {
     this.sql = sql;
     this.parameters = parameters;
   }

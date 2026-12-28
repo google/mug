@@ -1,9 +1,15 @@
+# Without the plugin, which itself depends on :base.
 java_library(
-    name = "annotations",
-    visibility = ["//visibility:public"],
+    name = "annotations_lib",
     srcs = glob([
         "src/main/java/com/google/mu/annotations/*.java",
     ]),
+)
+
+java_library(
+    name = "annotations",
+    visibility = ["//visibility:public"],
+    exports = [":annotations_lib"],
     exported_plugins = ["//mug-errorprone:plugin"],
 )
 
@@ -20,6 +26,8 @@ java_library(
           "src/main/java/com/google/mu/util/*StringFormat.java",
           "src/main/java/com/google/mu/collect/Chain.java",
       ])),
+    deps = [":annotations_lib"],
+    exports = [":annotations_lib"],
 )
 
 java_library(

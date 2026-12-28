@@ -65,6 +65,7 @@ import java.util.stream.LongStream;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
+import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.util.BiOptional;
 import com.google.mu.util.Both;
 
@@ -1680,6 +1681,7 @@ public abstract class BiStream<K, V> implements AutoCloseable {
    * SubBar>}. To collect to {@code Map<Foo, Bar>}, use the equivalent {@code
    * collect(Collectors::toMap)} or {@code collect(BiCollectors.toMap())}.
    */
+  @ImmutableInstance
   public final Map<K, V> toMap() {
     return collect(BiCollectors.toMap());
   }

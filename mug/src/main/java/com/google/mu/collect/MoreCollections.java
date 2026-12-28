@@ -20,6 +20,7 @@ import static java.util.Collections.singletonList;
 import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNull;
 
+import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.function.MapFrom3;
 import com.google.mu.function.MapFrom4;
 import com.google.mu.function.MapFrom5;
@@ -408,11 +409,14 @@ public final class MoreCollections {
    * because for max efficiency this method will attempt to return the {@code list} instance as is
    * when all elements match the predicate, making it an <em>accidental</em> "view"; but if you
    * later change {@code list}'s content, it may break expectations from your code that all elements
-   * in the {@code filter()}'ed list shall match the {@code predicate}.
+   * in the {@code filter()}'ed list shall match the {@code predicate}. The {@code mug-errorprone}
+   * plugin reports an error if {@code list} cannot be proven immutable.
    *
    * @since 10.7
    */
-  public static <T> List<T> filter(List<T> list, Predicate<? super T> predicate) {
+  @ImmutableInstance
+  public static <T> List<T> filter(
+      @ImmutableInstance List<T> list, Predicate<? super T> predicate) {
     requireNonNull(predicate);
     int size = list.size();
     if (size == 0) return list;
@@ -436,16 +440,16 @@ public final class MoreCollections {
         result[i] = list.get(index);
         m &= ~(1L << index);
       }
-      @SuppressWarnings("unchecked")
-      List<T> wrapped = (List<T>) asList(result);
-      return unmodifiableList(wrapped);
+      @SuppressWarnings({"unchecked", "ImmutableInstanceCheck"}) // the array is never shared
+      @ImmutableInstance List<T> filtered = (List<T>) unmodifiableList(asList(result));
+      return filtered;
     }
     List<T> buffer = new ArrayList<>(size);
     list.stream().filter(predicate).forEach(buffer::add);
     if (buffer.size() == size) return list;
-    @SuppressWarnings("unchecked")
-    List<T> result = (List<T>) asList(buffer.toArray());
-    return unmodifiableList(result);
+    @SuppressWarnings({"unchecked", "ImmutableInstanceCheck"}) // the array is never shared
+    @ImmutableInstance List<T> result = (List<T>) unmodifiableList(asList(buffer.toArray()));
+    return result;
   }
 
   private MoreCollections() {}

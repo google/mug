@@ -37,7 +37,7 @@
               <path>
                 <groupId>${project.groupId}</groupId>
                 <artifactId>mug-errorprone</artifactId>
-                <version>11.1</version>
+                <version>${project.version}</version>
               </path>
             </annotationProcessorPaths>
           </configuration>

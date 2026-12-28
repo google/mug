@@ -115,6 +115,12 @@
     </dependency>
     <dependency>
       <groupId>com.google.errorprone</groupId>
+      <artifactId>error_prone_core</artifactId>
+      <version>${error_prone.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.google.errorprone</groupId>
       <artifactId>error_prone_test_helpers</artifactId>
       <version>2.40.0</version>
       <scope>test</scope>

@@ -62,6 +62,7 @@ import com.google.errorprone.annotations.CompileTimeConstant;
 import com.google.errorprone.annotations.MustBeClosed;
 import com.google.errorprone.annotations.ThreadSafe;
 import com.google.errorprone.annotations.concurrent.LazyInit;
+import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.annotations.TemplateFormatMethod;
 import com.google.mu.annotations.TemplateString;
 import com.google.mu.util.BiOptional;
@@ -457,13 +458,13 @@ public final class SafeSql {
   public static final SafeSql EMPTY = new SafeSql("");
 
   private final String sql;
-  private final List<?> paramValues;
+  @ImmutableInstance private final List<?> paramValues;
 
   private SafeSql(String sql) {
     this(sql, emptyList());
   }
 
-  private SafeSql(String sql, List<?> paramValues) {
+  private SafeSql(String sql, @ImmutableInstance List<?> paramValues) {
     this.sql = sql;
     this.paramValues = paramValues;
   }
@@ -790,6 +791,7 @@ public final class SafeSql {
    * @throws UncheckedSqlException wraps {@link SQLException} if failed
    * @since 9.0
    */
+  @ImmutableInstance
   public <T> List<T> query(DataSource dataSource, Class<? extends T> resultType) {
     return query(dataSource, stmt -> {}, resultType);
   }
@@ -803,6 +805,7 @@ public final class SafeSql {
    *
    * @since 8.7
    */
+  @ImmutableInstance
   public <T> List<T> query(
       Connection connection, Class<? extends T> resultType) throws SQLException {
     return query(connection, stmt -> {}, resultType);
@@ -825,6 +828,7 @@ public final class SafeSql {
    * @throws UncheckedSqlException wraps {@link SQLException} if failed
    * @since 9.0
    */
+  @ImmutableInstance
   public <T> List<T> query(
       DataSource dataSource, SqlFunction<? super ResultSet, ? extends T> rowMapper) {
     return query(dataSource, stmt -> {}, rowMapper);
@@ -837,6 +841,7 @@ public final class SafeSql {
    * @throws UncheckedSqlException wraps {@link SQLException} if failed
    * @since 9.0
    */
+  @ImmutableInstance
   public <T> List<T> query(
       DataSource dataSource, StatementSettings settings, Class<? extends T> resultType) {
     return query(dataSource, settings, ResultMapper.toResultOf(resultType)::from);
@@ -852,6 +857,7 @@ public final class SafeSql {
    *
    * @since 9.0
    */
+  @ImmutableInstance
   public <T> List<T> query(
       Connection connection, StatementSettings settings, Class<? extends T> resultType)
       throws SQLException {
@@ -876,6 +882,7 @@ public final class SafeSql {
    * @throws UncheckedSqlException wraps {@link SQLException} if failed
    * @since 9.0
    */
+  @ImmutableInstance
   public <T> List<T> query(
       DataSource dataSource,
       StatementSettings settings,
@@ -907,6 +914,7 @@ public final class SafeSql {
    *
    * @since 9.0
    */
+  @ImmutableInstance
   public <T> List<T> query(
       Connection connection,
       StatementSettings settings,
@@ -946,6 +954,7 @@ public final class SafeSql {
    * <p>Internally it delegates to {@link PreparedStatement#executeQuery} or {@link
    * Statement#executeQuery} if this sql contains no JDBC binding parameters.
    */
+  @ImmutableInstance
   public <T> List<T> query(
       Connection connection, SqlFunction<? super ResultSet, ? extends T> rowMapper)
       throws SQLException {
@@ -2039,13 +2048,16 @@ public final class SafeSql {
     };
   }
 
+  @ImmutableInstance
   private static <T> List<T> mapResults(
       ResultSet resultSet, SqlFunction<? super ResultSet, ? extends T> mapper) throws SQLException {
     List<T> values = new ArrayList<>();
     while (resultSet.next()) {
       values.add(mapper.apply(resultSet));
     }
-    return unmodifiableList(values);
+    @SuppressWarnings("ImmutableInstanceCheck") // values is not shared
+    @ImmutableInstance List<T> results = unmodifiableList(values);
+    return results;
   }
 
   private static String checkIdentifier(CharSequence placeholder, String name) {
