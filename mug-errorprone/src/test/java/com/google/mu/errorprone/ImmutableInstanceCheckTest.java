@@ -624,192 +624,6 @@ public final class ImmutableInstanceCheckTest {
   }
 
   @Test
-  public void varargs_eachArgumentIsChecked() {
-    helper.addSourceLines(
-            "Test.java",
-            """
-            import com.google.mu.annotations.ImmutableInstance;
-            import java.util.ArrayList;
-            import java.util.List;
-
-            class Test {
-              void log(String format, @ImmutableInstance Object... args) {}
-              void test(List<String> unknown) {
-                log("none");
-                log("mixed", "a", 1, List.of(unknown), null);
-                log(
-                    "bad",
-                    "a",
-                    // BUG: Diagnostic contains: must be immutable
-                    new StringBuilder(),
-                    List.of());
-                log(
-                    "bad",
-                    "a",
-                    List.of(),
-                    // BUG: Diagnostic contains: must be immutable
-                    unknown);
-              }
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
-  public void varargs_constructors() {
-    helper.addSourceLines(
-            "Test.java",
-            """
-            import com.google.mu.annotations.ImmutableInstance;
-
-            class Test {
-              Test(@ImmutableInstance Object... args) {}
-              Test(int id) {
-                // BUG: Diagnostic contains: must be immutable
-                this("a", new StringBuilder());
-              }
-              static class Child extends Test {
-                Child() {
-                  // BUG: Diagnostic contains: must be immutable
-                  super("a", new StringBuilder());
-                }
-              }
-              void test() {
-                new Test("a", "b");
-                // BUG: Diagnostic contains: must be immutable
-                new Test("a", new StringBuilder());
-                new Test("a", "b") {};
-                // BUG: Diagnostic contains: must be immutable
-                new Test("a", new StringBuilder()) {};
-                new Test((Object[]) new String[] {"a"}) {};
-              }
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
-  public void varargs_explicitArrayMustHaveImmutableElements() {
-    helper.addSourceLines(
-            "Test.java",
-            """
-            import com.google.mu.annotations.ImmutableInstance;
-
-            class Test {
-              void log(@ImmutableInstance Object... args) {}
-              void logStrings(@ImmutableInstance String... args) {}
-              void test(String[] strings, Object[] objects) {
-                logStrings(strings);
-                log((Object[]) strings);
-                log((Object[]) null);
-                log(new Object[] {"a", 1});
-                // BUG: Diagnostic contains: must be immutable
-                log(new Object[] {"a", new StringBuilder()});
-                // BUG: Diagnostic contains: must be immutable
-                log(objects);
-                // BUG: Diagnostic contains: must be immutable
-                log((Object) strings);
-                // BUG: Diagnostic contains: must be immutable
-                log("a", strings);
-              }
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
-  public void varargs_arrayIsForwardableButNotImmutable() {
-    helper.addSourceLines(
-            "Test.java",
-            """
-            import com.google.mu.annotations.ImmutableInstance;
-
-            class Test {
-              void log(@ImmutableInstance Object... args) {}
-              void forward(@ImmutableInstance Object... args) {
-                log(args);
-                // BUG: Diagnostic contains: must be immutable
-                log("a", args);
-                // BUG: Diagnostic contains: must be immutable
-                @ImmutableInstance Object array = args;
-                args[0] = "a";
-                // BUG: Diagnostic contains: must be immutable
-                args[0] = new StringBuilder();
-                args = new Object[] {"a"};
-                // BUG: Diagnostic contains: must be immutable
-                args = new Object[] {new StringBuilder()};
-              }
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
-  public void varargs_recordComponentArrayIsNotImmutable() {
-    helper.addSourceLines(
-            "Test.java",
-            """
-            import com.google.mu.annotations.ImmutableInstance;
-
-            class Test {
-              record Row(@ImmutableInstance Object... values) {}
-              void test() {
-                Row row = new Row("a", 1);
-                // BUG: Diagnostic contains: must be immutable
-                new Row("a", new StringBuilder());
-                // BUG: Diagnostic contains: must be immutable
-                @ImmutableInstance Object values = row.values();
-              }
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
-  public void varargs_methodReferencesAndLambdas() {
-    helper.addSourceLines(
-            "Test.java",
-            """
-            import com.google.mu.annotations.ImmutableInstance;
-            import java.util.function.BiConsumer;
-            import java.util.function.Consumer;
-
-            class Test {
-              static void log(@ImmutableInstance Object... args) {}
-              interface Logger { void log(@ImmutableInstance Object... args); }
-              Runnable none = Test::log;
-              BiConsumer<String, Integer> expanded = Test::log;
-              // BUG: Diagnostic contains: must be immutable
-              BiConsumer<String, Object> unknown = Test::log;
-              Consumer<String[]> strings = Test::log;
-              // BUG: Diagnostic contains: must be immutable
-              Consumer<Object[]> objects = Test::log;
-              Logger same = Test::log;
-              Logger lambda = args -> log(args);
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
-  public void varargs_overrideCannotAddContract() {
-    helper.addSourceLines(
-            "Test.java",
-            """
-            import com.google.mu.annotations.ImmutableInstance;
-
-            class Test {
-              interface Api { void set(Object... values); }
-              static class Impl implements Api {
-                // BUG: Diagnostic contains: Cannot add @ImmutableInstance
-                public void set(@ImmutableInstance Object... values) {}
-              }
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
   public void streamSnapshots() {
     helper.addSourceLines(
             "Test.java",
@@ -1015,8 +829,6 @@ public final class ImmutableInstanceCheckTest {
     }
   }
 
-  public record CompiledVarargs(int id, @ImmutableInstance Object... values) {}
-
   @Test
   public void record_canonicalConstructorFromClassFile() {
     helper.addSourceLines(
@@ -1026,22 +838,18 @@ public final class ImmutableInstanceCheckTest {
             import com.google.mu.errorprone.ImmutableInstanceCheckTest.CompiledCompact;
             import com.google.mu.errorprone.ImmutableInstanceCheckTest.CompiledExplicit;
             import com.google.mu.errorprone.ImmutableInstanceCheckTest.CompiledImplicit;
-            import com.google.mu.errorprone.ImmutableInstanceCheckTest.CompiledVarargs;
 
             class Test {
               void test(Object unknown) {
                 @ImmutableInstance Object implicit = new CompiledImplicit(1, "a").value();
                 @ImmutableInstance Object compact = new CompiledCompact(1, "a").value();
                 @ImmutableInstance Object explicit = new CompiledExplicit(1, "a").value();
-                new CompiledVarargs(1, "a", 2);
                 // BUG: Diagnostic contains: must be immutable
                 new CompiledImplicit(1, new StringBuilder());
                 // BUG: Diagnostic contains: must be immutable
                 new CompiledCompact(1, new StringBuilder());
                 // BUG: Diagnostic contains: must be immutable
                 new CompiledExplicit(1, new StringBuilder());
-                // BUG: Diagnostic contains: must be immutable
-                new CompiledVarargs(1, "a", new StringBuilder());
                 if (unknown instanceof CompiledImplicit(int id, Object value)) {
                   @ImmutableInstance Object bound = value;
                 }
@@ -1098,15 +906,66 @@ public final class ImmutableInstanceCheckTest {
                 // BUG: Diagnostic contains: cannot be applied to an array
                 @ImmutableInstance Object[] local = null;
               }
-              void varargs(@ImmutableInstance Object... args) {}
-              record Varargs(@ImmutableInstance Object... values) {}
             }
             """)
         .doTest();
   }
 
   @Test
-  public void varargs_elementsCanBeRead() {
+  public void varargsCannotBeAnnotated() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.List;
+
+            class Test {
+              // BUG: Diagnostic contains: cannot be applied to an array
+              Test(@ImmutableInstance List<String>... lists) {}
+              // BUG: Diagnostic contains: cannot be applied to an array
+              void log(String format, @ImmutableInstance Object... args) {}
+              // BUG: Diagnostic contains: cannot be applied to an array
+              void ints(@ImmutableInstance int... values) {}
+              // BUG: Diagnostic contains: cannot be applied to an array
+              void arrays(@ImmutableInstance Object[]... values) {}
+              // BUG: Diagnostic contains: cannot be applied to an array
+              record Row(@ImmutableInstance String... names) {}
+              // BUG: Diagnostic contains: cannot be applied to an array
+              interface Sink { void put(@ImmutableInstance Object... values); }
+              // BUG: Diagnostic contains: cannot be applied to an array
+              Sink sink = (@ImmutableInstance Object... values) -> {};
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void fixedParameterBeforeUnannotatedVarargsIsStillChecked() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.List;
+            import java.util.function.BiConsumer;
+
+            class Test {
+              static void log(@ImmutableInstance List<String> names, Object... args) {}
+              void test(List<String> unknown, Object[] array) {
+                log(List.of());
+                log(List.of(), array);
+                log(List.of(), unknown, new StringBuilder());
+                // BUG: Diagnostic contains: must be immutable
+                log(unknown, "x", "y");
+                // BUG: Diagnostic contains: must be immutable
+                BiConsumer<List<String>, Object> logger = Test::log;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void arrayElementsRequireImmutableTypes() {
     helper.addSourceLines(
             "Test.java",
             """
@@ -1115,18 +974,6 @@ public final class ImmutableInstanceCheckTest {
 
             class Test {
               static void store(@ImmutableInstance Object value) {}
-              void annotated(@ImmutableInstance Object... args) {
-                store(args[0]);
-                for (Object arg : args) {
-                  store(arg);
-                }
-                for (@ImmutableInstance Object arg : args) {}
-                for (Object arg : args) {
-                  arg = new StringBuilder();
-                  // BUG: Diagnostic contains: must be immutable
-                  store(arg);
-                }
-              }
               void unannotated(Object... args) {
                 // BUG: Diagnostic contains: must be immutable
                 store(args[0]);
@@ -1838,35 +1685,6 @@ public final class ImmutableInstanceCheckTest {
   }
 
   @Test
-  public void varargs_arrayWritesThroughParenthesesAndLambdas() {
-    helper.addSourceLines(
-            "Test.java",
-            """
-            import com.google.mu.annotations.ImmutableInstance;
-
-            class Test {
-              interface Logger { void log(@ImmutableInstance Object... args); }
-              void test(@ImmutableInstance Object... args) {
-                (args)[0] = "a";
-                // BUG: Diagnostic contains: must be immutable
-                (args)[0] = new StringBuilder();
-              }
-              Logger inherited = values -> {
-                values[0] = "a";
-                // BUG: Diagnostic contains: must be immutable
-                values[0] = new StringBuilder();
-              };
-              Logger explicit = (@ImmutableInstance Object... values) -> {
-                values[0] = "a";
-                // BUG: Diagnostic contains: must be immutable
-                values[0] = new StringBuilder();
-              };
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
   public void collectingAndThen_wrapsOrCopiesTheNewCollection() {
     helper.addSourceLines(
             "Test.java",
@@ -2035,24 +1853,6 @@ public final class ImmutableInstanceCheckTest {
   }
 
   @Test
-  public void varargs_arrayWritesThroughCast() {
-    helper.addSourceLines(
-            "Test.java",
-            """
-            import com.google.mu.annotations.ImmutableInstance;
-
-            class Test {
-              void test(@ImmutableInstance Object... args) {
-                ((Object[]) args)[0] = "a";
-                // BUG: Diagnostic contains: must be immutable
-                ((Object[]) args)[0] = new StringBuilder();
-              }
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
   public void mutators_methodReferencesWithoutValueReceiver() {
     helper.addSourceLines(
             "Test.java",
@@ -2099,7 +1899,7 @@ public final class ImmutableInstanceCheckTest {
               interface Source { @ImmutableInstance Object value(); }
               record Text(String value) implements Source {}
               // BUG: Diagnostic contains: must be immutable
-              record Args(@ImmutableInstance Object... value) implements Source {}
+              record Args(Object... value) implements Source {}
             }
             """)
         .doTest();
@@ -2137,27 +1937,6 @@ public final class ImmutableInstanceCheckTest {
   }
 
   @Test
-  public void varargs_methodReferencesDoNotPromiseImmutableArrays() {
-    helper.addSourceLines(
-            "Test.java",
-            """
-            import com.google.mu.annotations.ImmutableInstance;
-
-            class Test {
-              interface Many { void log(@ImmutableInstance Object... args); }
-              static void one(@ImmutableInstance Object value) {}
-              // BUG: Diagnostic contains: must be immutable
-              Many wrong = Test::one;
-              record Row(@ImmutableInstance Object... values) {}
-              interface Source { @ImmutableInstance Object get(); }
-              // BUG: Diagnostic contains: must be immutable
-              Source source = new Row("a")::values;
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
   public void factoryMethodReferences() {
     helper.addSourceLines(
             "Test.java",
@@ -2185,7 +1964,7 @@ public final class ImmutableInstanceCheckTest {
   }
 
   @Test
-  public void mutators_varargsElementsAndUnboundReceivers() {
+  public void mutators_unboundReceivers() {
     helper.addSourceLines(
             "Test.java",
             """
@@ -2197,86 +1976,6 @@ public final class ImmutableInstanceCheckTest {
               // BUG: Diagnostic contains: must not be modified
               Action clear = List::clear;
               Action read = List::size;
-              void change(List<?> other, @ImmutableInstance List<?>... lists) {
-                // BUG: Diagnostic contains: must not be modified
-                lists[0].clear();
-                // BUG: Diagnostic contains: must not be modified
-                Runnable clear = lists[0]::clear;
-                lists[0].size();
-                other.clear();
-              }
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
-  public void varargs_explicitLambdaReassignmentChecksElements() {
-    helper.addSourceLines(
-            "Test.java",
-            """
-            import com.google.mu.annotations.ImmutableInstance;
-
-            class Test {
-              interface Logger { void log(@ImmutableInstance Object... args); }
-              Logger logger = (@ImmutableInstance Object... args) -> {
-                args = new Object[] {"x"};
-                // BUG: Diagnostic contains: must be immutable
-                args = new Object[] {new StringBuilder()};
-              };
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
-  public void record_varargsPatternsDoNotMakeArraysImmutable() {
-    helper.addSourceLines(
-            "Test.java",
-            """
-            import com.google.mu.annotations.ImmutableInstance;
-
-            class Test {
-              record Row(@ImmutableInstance Object... values) {}
-              void test(Object row) {
-                if (row instanceof Row(Object data)) {
-                  // BUG: Diagnostic contains: must be immutable
-                  @ImmutableInstance Object array = data;
-                }
-                switch (row) {
-                  case Row(Object data) -> {
-                    // BUG: Diagnostic contains: must be immutable
-                    @ImmutableInstance Object array = data;
-                  }
-                  default -> {}
-                }
-              }
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
-  public void record_varargsAccessorPreservesElementContract() {
-    helper.addSourceLines(
-            "Test.java",
-            """
-            import com.google.mu.annotations.ImmutableInstance;
-
-            class Test {
-              record Row(@ImmutableInstance Object... values) {}
-              record Other(Object[] values) {}
-              void log(@ImmutableInstance Object... values) {}
-              void test(Row row, Other other) {
-                log(row.values());
-                @ImmutableInstance Object first = row.values()[0];
-                // BUG: Diagnostic contains: must be immutable
-                row.values()[0] = new StringBuilder();
-                // BUG: Diagnostic contains: must be immutable
-                log(other.values());
-                // BUG: Diagnostic contains: must be immutable
-                @ImmutableInstance Object array = row.values();
-              }
             }
             """)
         .doTest();
@@ -2298,15 +1997,6 @@ public final class ImmutableInstanceCheckTest {
                 list = List.of();
                 // BUG: Diagnostic contains: must not be modified
                 list.add("x");
-              };
-              interface Logger { void log(@ImmutableInstance Object... values); }
-              Logger logger = values -> {
-                // BUG: Diagnostic contains: must be immutable
-                values[0] = new StringBuilder();
-                values = new Object[] {"ok"};
-                @ImmutableInstance Object first = values[0];
-                // BUG: Diagnostic contains: must be immutable
-                values = new Object[] {new StringBuilder()};
               };
             }
             """)
@@ -2345,35 +2035,7 @@ public final class ImmutableInstanceCheckTest {
   }
 
   @Test
-  public void varargs_conditionalAndSwitchCheckEveryBranch() {
-    helper.addSourceLines(
-            "Test.java",
-            """
-            import com.google.mu.annotations.ImmutableInstance;
-
-            class Test {
-              void log(@ImmutableInstance Object... values) {}
-              void test(int n, @ImmutableInstance Object... values) {
-                log(n == 0 ? values : new Object[] {"ok"});
-                // BUG: Diagnostic contains: must be immutable
-                log(n == 0 ? values : new Object[] {new StringBuilder()});
-                log(switch (n) {
-                  case 0 -> values;
-                  default -> { yield new Object[] {"ok"}; }
-                });
-                // BUG: Diagnostic contains: must be immutable
-                log(switch (n) {
-                  case 0 -> values;
-                  default -> { yield new Object[] {new StringBuilder()}; }
-                });
-              }
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
-  public void arrayTypeArgumentDoesNotCreateVarargsContract() {
+  public void arrayTypeArgumentCannotBeAssigned() {
     helper.addSourceLines(
             "Test.java",
             """
@@ -2390,39 +2052,6 @@ public final class ImmutableInstanceCheckTest {
                 // BUG: Diagnostic contains: must be immutable
                 value = new Object[] {"x"};
               };
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
-  public void record_varargsPatternFromClassFile() {
-    helper.addSourceLines(
-            "Test.java",
-            """
-            import com.google.mu.annotations.ImmutableInstance;
-            import com.google.mu.errorprone.ImmutableInstanceCheckTest.CompiledVarargs;
-
-            class Test {
-              void log(@ImmutableInstance Object... values) {}
-              void test(Object row) {
-                if (row instanceof CompiledVarargs(var id, var data)) {
-                  log(data);
-                  @ImmutableInstance Object first = data[0];
-                  // BUG: Diagnostic contains: must be immutable
-                  data[0] = new StringBuilder();
-                  // BUG: Diagnostic contains: must be immutable
-                  @ImmutableInstance Object array = data;
-                }
-                switch (row) {
-                  case CompiledVarargs(int id, Object[] data) -> {
-                    log(data);
-                    // BUG: Diagnostic contains: must be immutable
-                    data[0] = new StringBuilder();
-                  }
-                  default -> {}
-                }
-              }
             }
             """)
         .doTest();
@@ -2450,51 +2079,6 @@ public final class ImmutableInstanceCheckTest {
                 if (row instanceof Row(var other, var names)) {
                   names = new ArrayList<>();
                   names.clear();
-                }
-              }
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
-  public void record_varargsPatternPreservesElementContract() {
-    helper.addSourceLines(
-            "Test.java",
-            """
-            import com.google.mu.annotations.ImmutableInstance;
-
-            class Test {
-              record Row(String id, @ImmutableInstance Object... values) {}
-              record Other(Object... values) {}
-              void log(@ImmutableInstance Object... values) {}
-              void test(Object row) {
-                if (row instanceof Row(var id, var data)) {
-                  log(data);
-                  @ImmutableInstance Object first = data[0];
-                  data[0] = "ok";
-                  // BUG: Diagnostic contains: must be immutable
-                  data[0] = new StringBuilder();
-                  // BUG: Diagnostic contains: must be immutable
-                  @ImmutableInstance Object array = data;
-                }
-                switch (row) {
-                  case Row(String id, Object[] data) -> {
-                    log(data);
-                    // BUG: Diagnostic contains: must be immutable
-                    data[0] = new StringBuilder();
-                  }
-                  case Other(var data) -> {
-                    data[0] = new StringBuilder();
-                    // BUG: Diagnostic contains: must be immutable
-                    log(data);
-                  }
-                  default -> {}
-                }
-                if (row instanceof Row(var id, var data)) {
-                  data = new Object[] {new StringBuilder()};
-                  // BUG: Diagnostic contains: must be immutable
-                  log(data);
                 }
               }
             }
@@ -2571,13 +2155,6 @@ public final class ImmutableInstanceCheckTest {
                 (switch (n) { case 0 -> x; default -> y; }).clear();
                 (x = new ArrayList<>()).clear();
               }
-              void write(int n, @ImmutableInstance Object... args) {
-                // BUG: Diagnostic contains: must be immutable
-                (args = new Object[] {"a"})[0] = new StringBuilder();
-                // BUG: Diagnostic contains: must be immutable
-                (n == 0 ? args : new Object[1])[0] = new StringBuilder();
-                (n == 0 ? args : new Object[1])[0] = "ok";
-              }
             }
             """)
         .doTest();
@@ -2625,30 +2202,6 @@ public final class ImmutableInstanceCheckTest {
                 // BUG: Diagnostic contains: must be immutable
                 send(field = unknown);
               }
-            }
-            """)
-        .doTest();
-  }
-
-  @Test
-  public void arrays_varargsOfArraysCannotBeAnnotated() {
-    helper.addSourceLines(
-            "Test.java",
-            """
-            import com.google.mu.annotations.ImmutableInstance;
-
-            class Test {
-              // BUG: Diagnostic contains: cannot be applied to an array
-              void ints(@ImmutableInstance int[]... arrays) {}
-              // BUG: Diagnostic contains: cannot be applied to an array
-              void objects(@ImmutableInstance Object[]... arrays) {}
-              // BUG: Diagnostic contains: cannot be applied to an array
-              record Rows(@ImmutableInstance String[]... rows) {}
-              // BUG: Diagnostic contains: cannot be applied to an array
-              interface Sink { void put(@ImmutableInstance Object[]... rows); }
-              // BUG: Diagnostic contains: cannot be applied to an array
-              Sink sink = (@ImmutableInstance Object[]... rows) -> {};
-              void values(@ImmutableInstance Object... values) {}
             }
             """)
         .doTest();

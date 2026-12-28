@@ -65,11 +65,8 @@ import java.lang.annotation.Target;
  * <p>Lambda parameters inherit the contract of the functional interface, even when their types are
  * inferred. Reassignments must also satisfy the contract.
  *
- * <p>An array is never an immutable instance, so the annotation cannot be applied to an array. On a
- * varargs parameter, it applies to each argument instead. An array passed in place of individual
- * arguments must have provably immutable elements. The method can then rely on its arguments being
- * immutable instances, as long as it doesn't modify the array through another reference. A varargs
- * record accessor likewise guarantees immutable elements, not an immutable array.
+ * <p>Arrays are mutable, so this annotation cannot be applied to an array, including a varargs
+ * parameter such as {@code String... names}.
  *
  * <p>{@code Collectors.toList()}, {@code toSet()} and {@code toMap()} don't specify whether their
  * results can be modified. The results are accepted, because callers may not assume that they can.
@@ -95,11 +92,9 @@ import java.lang.annotation.Target;
  * }
  * }</pre>
  *
- * <p>Only direct calls on the immutable instance that carries the contract are reported: an annotated variable,
- * the result of an annotated method, a lambda parameter or pattern binding that inherits the
- * contract, or an argument of an annotated varargs parameter. Modifications through another
- * variable or object, such as {@code headers.iterator().remove()} and {@code
- * Collections.sort(headers)}, aren't.
+ * <p>Only direct calls on an annotated variable, the result of an annotated method, or a lambda
+ * parameter or pattern binding that inherits the contract are reported. Indirect modifications
+ * such as {@code headers.iterator().remove()} and {@code Collections.sort(headers)} aren't.
  *
  * <h2>Compared to Error Prone's {@code @Immutable}</h2>
  *
