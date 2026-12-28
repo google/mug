@@ -84,7 +84,7 @@ import java.lang.annotation.Target;
  *
  * <h2>Calls that would modify the instance</h2>
  *
- * <p>The plugin also reports a call to a mutator on a value declared with this annotation:
+ * <p>At compile-time, calls to mutator methods on an immutable instance will be flagged:
  *
  * <pre>{@code
  * void send(@ImmutableInstance List<String> headers) {
@@ -95,11 +95,7 @@ import java.lang.annotation.Target;
  * }
  * }</pre>
  *
- * <p>A method is taken for a mutator by its name: when the first word is one such as {@code set},
- * {@code add}, {@code put}, {@code remove} or {@code clear}, or when such a word follows "And", as
- * in {@code getAndSet()}. So {@code setFoo()} is reported, but {@code entrySet()} isn't.
- *
- * <p>Only direct calls on a value that carries the contract are reported: an annotated variable,
+ * <p>Only direct calls on the immutable instance that carries the contract are reported: an annotated variable,
  * the result of an annotated method, a lambda parameter or pattern binding that inherits the
  * contract, or an argument of an annotated varargs parameter. Modifications through another
  * variable or object, such as {@code headers.iterator().remove()} and {@code
@@ -116,12 +112,6 @@ import java.lang.annotation.Target;
  * <p>They also differ in depth. {@code @Immutable} is deep: a field of type {@code
  * ImmutableList<StringBuilder>} is an error in an {@code @Immutable} class. {@code
  * @ImmutableInstance} is shallow, so it accepts an {@code ImmutableList<StringBuilder>}.
- *
- * <p>Every instance of an {@code @Immutable} class is an immutable instance. But Error Prone
- * doesn't know about {@code @ImmutableInstance}, so an {@code @ImmutableInstance List} field in an
- * {@code @Immutable} class still needs {@code @SuppressWarnings("Immutable")}. Before suppressing,
- * make sure that the elements are immutable too, because {@code @ImmutableInstance} doesn't check
- * them.
  *
  * <h2>Limitations</h2>
  *

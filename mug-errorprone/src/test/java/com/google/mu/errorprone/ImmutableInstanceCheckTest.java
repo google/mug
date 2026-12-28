@@ -642,6 +642,10 @@ public final class ImmutableInstanceCheckTest {
                     "a",
                     // BUG: Diagnostic contains: must be immutable
                     new StringBuilder(),
+                    List.of());
+                log(
+                    "bad",
+                    "a",
                     List.of(),
                     // BUG: Diagnostic contains: must be immutable
                     unknown);
@@ -2620,6 +2624,121 @@ public final class ImmutableInstanceCheckTest {
                 send(local = new ArrayList<>());
                 // BUG: Diagnostic contains: must be immutable
                 send(field = unknown);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void arrays_varargsOfArraysCannotBeAnnotated() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+
+            class Test {
+              // BUG: Diagnostic contains: cannot be applied to an array
+              void ints(@ImmutableInstance int[]... arrays) {}
+              // BUG: Diagnostic contains: cannot be applied to an array
+              void objects(@ImmutableInstance Object[]... arrays) {}
+              // BUG: Diagnostic contains: cannot be applied to an array
+              record Rows(@ImmutableInstance String[]... rows) {}
+              // BUG: Diagnostic contains: cannot be applied to an array
+              interface Sink { void put(@ImmutableInstance Object[]... rows); }
+              // BUG: Diagnostic contains: cannot be applied to an array
+              Sink sink = (@ImmutableInstance Object[]... rows) -> {};
+              void values(@ImmutableInstance Object... values) {}
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void nullable_nullIsAnImmutableValue() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import static java.lang.annotation.ElementType.FIELD;
+            import static java.lang.annotation.ElementType.LOCAL_VARIABLE;
+            import static java.lang.annotation.ElementType.METHOD;
+            import static java.lang.annotation.ElementType.PARAMETER;
+            import static java.lang.annotation.ElementType.TYPE_USE;
+
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.lang.annotation.Target;
+            import java.util.List;
+            import java.util.Optional;
+
+            class Test {
+              @Target(TYPE_USE) @interface Nullable {}
+              @Target({FIELD, PARAMETER, METHOD, LOCAL_VARIABLE}) @interface NullableDecl {}
+
+              @Nullable @ImmutableInstance List<String> typeUseField = null;
+              @NullableDecl @ImmutableInstance List<String> declarationField;
+
+              static void typeUse(@Nullable @ImmutableInstance List<String> list) {}
+              static void declaration(@NullableDecl @ImmutableInstance List<String> list) {}
+
+              @ImmutableInstance @Nullable List<String> find(
+                  boolean flag, @Nullable @ImmutableInstance List<String> list) {
+                if (flag) return null;
+                return list;
+              }
+
+              @NullableDecl @ImmutableInstance List<String> findOrEmpty(boolean flag) {
+                return flag ? null : List.of();
+              }
+
+              void test(
+                  @Nullable List<String> unknown, @Nullable @ImmutableInstance List<String> known) {
+                typeUse(null);
+                declaration(null);
+                typeUse(known);
+                declaration(find(true, known));
+                declarationField = null;
+                @Nullable @ImmutableInstance List<String> local = null;
+                local = known;
+                // BUG: Diagnostic contains: must be immutable
+                typeUse(unknown);
+                // BUG: Diagnostic contains: must be immutable
+                typeUseField = unknown;
+                // BUG: Diagnostic contains: must not be modified
+                if (known != null) known.clear();
+                // BUG: Diagnostic contains: must be immutable
+                typeUse(Optional.ofNullable(known).orElse(null));
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void switchExpressions_nestedSwitchOwnsItsYields() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.List;
+
+            class Test {
+              void test(int n, List<String> unknown) {
+                @ImmutableInstance Object ignoresNested = switch (n) {
+                  case 0 -> {
+                    Object local = switch (n) { default -> { yield unknown; } };
+                    yield "zero";
+                  }
+                  default -> { yield List.of(); }
+                };
+                @ImmutableInstance Object nestedResult = switch (n) {
+                  case 0 -> { yield switch (n) { case 1 -> "one"; default -> { yield List.of(); } }; }
+                  default -> "other";
+                };
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance Object badNestedResult = switch (n) {
+                  case 0 -> { yield switch (n) { case 1 -> "one"; default -> { yield unknown; } }; }
+                  default -> "other";
+                };
               }
             }
             """)

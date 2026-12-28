@@ -21,11 +21,15 @@ import com.google.errorprone.VisitorState;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import com.google.errorprone.bugpatterns.BugChecker;
 import com.google.errorprone.matchers.Description;
+import com.sun.source.tree.AssignmentTree;
+import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.NewClassTree;
+import com.sun.source.tree.ReturnTree;
 import com.sun.source.tree.Tree;
+import com.sun.source.tree.VariableTree;
 import com.sun.tools.javac.util.JCDiagnostic.DiagnosticPosition;
 import java.util.function.Supplier;
 
@@ -34,8 +38,8 @@ import java.util.function.Supplier;
  * checkingOn(tree).require(formatString != null, "message...")}.
  *
  * <p>The subclass should implement one or multiple of the "mixin" interfaces ({@link
- * ConstructorCallCheck}, {@link MethodInvocationCheck}, {@link MemberReferenceCheck}). They adapt
- * from the {@link ErrorReport} exception thrown by the `check` abstract methods to the {@link
+ * ConstructorCallCheck}, {@link MethodInvocationCheck}, {@link MemberReferenceCheck} etc.). They
+ * adapt from the {@link ErrorReport} exception thrown by the `check` abstract methods to the {@link
  * com.google.errorprone.matchers.Description} return value expected by Error-Prone.
  */
 @SuppressWarnings("restriction")
@@ -91,6 +95,59 @@ abstract class AbstractBugChecker extends BugChecker {
     }
 
     void checkMethod(MethodTree tree, VisitorState state) throws ErrorReport;
+  }
+
+  /**
+   * Mixin interface for checkers that check variable declarations. Subclasses can implement the
+   * {@link #checkVariable} and throw {@code ErrorReport} to indicate failures.
+   */
+  interface VariableCheck extends VariableTreeMatcher {
+    /** DO NOT override this method. Implement {@link #checkVariable} instead. */
+    @Override public default Description matchVariable(VariableTree tree, VisitorState state) {
+      return ErrorReport.checkAndReportError(tree, state, this::checkVariable);
+    }
+
+    void checkVariable(VariableTree tree, VisitorState state) throws ErrorReport;
+  }
+
+  /**
+   * Mixin interface for checkers that check assignments. Subclasses can implement the {@link
+   * #checkAssignment} and throw {@code ErrorReport} to indicate failures.
+   */
+  interface AssignmentCheck extends AssignmentTreeMatcher {
+    /** DO NOT override this method. Implement {@link #checkAssignment} instead. */
+    @Override public default Description matchAssignment(AssignmentTree tree, VisitorState state) {
+      return ErrorReport.checkAndReportError(tree, state, this::checkAssignment);
+    }
+
+    void checkAssignment(AssignmentTree tree, VisitorState state) throws ErrorReport;
+  }
+
+  /**
+   * Mixin interface for checkers that check return statements. Subclasses can implement the {@link
+   * #checkReturn} and throw {@code ErrorReport} to indicate failures.
+   */
+  interface ReturnCheck extends ReturnTreeMatcher {
+    /** DO NOT override this method. Implement {@link #checkReturn} instead. */
+    @Override public default Description matchReturn(ReturnTree tree, VisitorState state) {
+      return ErrorReport.checkAndReportError(tree, state, this::checkReturn);
+    }
+
+    void checkReturn(ReturnTree tree, VisitorState state) throws ErrorReport;
+  }
+
+  /**
+   * Mixin interface for checkers that check lambda expressions. Subclasses can implement the
+   * {@link #checkLambdaExpression} and throw {@code ErrorReport} to indicate failures.
+   */
+  interface LambdaExpressionCheck extends LambdaExpressionTreeMatcher {
+    /** DO NOT override this method. Implement {@link #checkLambdaExpression} instead. */
+    @Override public default Description matchLambdaExpression(
+        LambdaExpressionTree tree, VisitorState state) {
+      return ErrorReport.checkAndReportError(tree, state, this::checkLambdaExpression);
+    }
+
+    void checkLambdaExpression(LambdaExpressionTree tree, VisitorState state) throws ErrorReport;
   }
 
   /** Starts checking on {@code node}. Errors will be reported as pertaining to this node. */

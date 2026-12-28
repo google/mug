@@ -15,15 +15,15 @@ import com.google.errorprone.annotations.Immutable;
 import com.google.errorprone.annotations.ImmutableTypeParameter;
 import com.google.errorprone.bugpatterns.BugChecker;
 import com.google.errorprone.bugpatterns.threadsafety.WellKnownMutability;
-import com.google.errorprone.matchers.Description;
 import com.google.errorprone.suppliers.Supplier;
 import com.google.errorprone.util.ASTHelpers;
 import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.util.CaseBreaker;
+import com.google.mu.util.graph.Walker;
 import com.sun.source.tree.ArrayAccessTree;
 import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.BindingPatternTree;
-import com.sun.source.tree.CaseTree;
+import com.sun.source.tree.CatchTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.ConditionalExpressionTree;
 import com.sun.source.tree.DeconstructionPatternTree;
@@ -59,10 +59,10 @@ import com.sun.tools.javac.code.Type.IntersectionClassType;
 import com.sun.tools.javac.tree.JCTree.JCMemberReference;
 import com.sun.tools.javac.tree.JCTree.JCMethodInvocation;
 import com.sun.tools.javac.tree.JCTree.JCNewClass;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Predicate;
 import java.util.stream.Stream;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.type.TypeKind;
@@ -79,15 +79,24 @@ import javax.lang.model.type.TypeKind;
     link = "https://google.github.io/mug/apidocs/com/google/mu/annotations/ImmutableInstance.html",
     linkType = LinkType.CUSTOM,
     severity = ERROR)
-public final class ImmutableInstanceCheck extends BugChecker
-    implements BugChecker.MethodInvocationTreeMatcher,
-        BugChecker.NewClassTreeMatcher,
-        BugChecker.VariableTreeMatcher,
-        BugChecker.AssignmentTreeMatcher,
-        BugChecker.ReturnTreeMatcher,
-        BugChecker.MethodTreeMatcher,
-        BugChecker.MemberReferenceTreeMatcher,
-        BugChecker.LambdaExpressionTreeMatcher {
+public final class ImmutableInstanceCheck extends AbstractBugChecker
+    implements AbstractBugChecker.MethodInvocationCheck,
+        AbstractBugChecker.ConstructorCallCheck,
+        AbstractBugChecker.VariableCheck,
+        AbstractBugChecker.AssignmentCheck,
+        AbstractBugChecker.ReturnCheck,
+        AbstractBugChecker.MethodCheck,
+        AbstractBugChecker.MemberReferenceCheck,
+        AbstractBugChecker.LambdaExpressionCheck {
+  private static final String MUST_BE_IMMUTABLE =
+      "Value must be immutable; cannot establish immutability of this source";
+  private static final String MUST_NOT_BE_MODIFIED =
+      "%s() looks like a mutator; an @ImmutableInstance must not be modified";
+  private static final String NOT_FOR_ARRAYS =
+      "@ImmutableInstance cannot be applied to an array, which is always mutable";
+  private static final String STRONGER_CONTRACT =
+      "Cannot add @ImmutableInstance to a parameter that accepts mutable values";
+
   private static final Supplier<WellKnownMutability> KNOWN_TYPES = VisitorState.memoize(
       state -> WellKnownMutability.fromFlags(state.errorProneOptions().getFlags()));
 
@@ -112,195 +121,130 @@ public final class ImmutableInstanceCheck extends BugChecker
       "offer", "poll", "sort", "push", "pop", "increment", "decrement", "accumulate", "exchange",
       "take", "drain", "transfer", "insert", "append", "delete", "invalidate");
 
-  @Override public Description matchMethodInvocation(
-      MethodInvocationTree tree, VisitorState state) {
+  @Override public void checkMethodInvocation(MethodInvocationTree tree, VisitorState state)
+      throws ErrorReport {
     MethodSymbol method = getSymbol(tree);
     boolean expanded = ((JCMethodInvocation) tree).varargsElement != null;
     checkArguments(method, tree.getArguments(), expanded, state);
-    return modifiesImmutableInstance(ASTHelpers.getReceiver(tree), method, state)
-        ? mutation(tree, method)
-        : Description.NO_MATCH;
+    checkingOn(tree).require(
+        !modifiesImmutableInstance(ASTHelpers.getReceiver(tree), method, state),
+        MUST_NOT_BE_MODIFIED,
+        method.name);
   }
 
-  /** Whether calling {@code method} on {@code receiver} would modify an immutable instance. */
-  private static boolean modifiesImmutableInstance(
-      ExpressionTree receiver, MethodSymbol method, VisitorState state) {
-    if (receiver == null || method.isStatic() || method.isConstructor()) {
-      return false;
-    }
-    Type type = getType(receiver);
-    Proof proof = new Proof(state);
-    // An immutable type such as String can name a method replace() without modifying anything.
-    return type != null
-        && proof.isDeclaredImmutable(receiver)
-        && !proof.isImmutableType(type)
-        && isMutatorName(method.name);
-  }
-
-  @Override public Description matchNewClass(NewClassTree tree, VisitorState state) {
+  @Override public void checkConstructorCall(NewClassTree tree, VisitorState state)
+      throws ErrorReport {
     boolean expanded = ((JCNewClass) tree).varargsElement != null;
-    // An anonymous class's synthetic constructor doesn't copy the parameter annotations.
-    // Its super call identifies the selected overload without redoing overload resolution.
-    if (tree.getClassBody() != null && !tree.getArguments().isEmpty()) {
-      for (MethodTree constructor : ASTHelpers.getConstructors(tree.getClassBody())) {
-        for (Tree statement : constructor.getBody().getStatements()) {
-          if (statement instanceof ExpressionStatementTree expr
-              && expr.getExpression() instanceof MethodInvocationTree call
-              && getSymbol(call).isConstructor()) {
-            return checkArguments(getSymbol(call), tree.getArguments(), expanded, state);
-          }
-        }
-      }
-    }
-    return checkArguments(getSymbol(tree), tree.getArguments(), expanded, state);
+    checkArguments(constructorOf(tree), tree.getArguments(), expanded, state);
   }
 
-  /**
-   * Whether the name starts with a mutator word, as in {@code setFoo()}, or has one right after
-   * "And", as in {@code getAndSet()}. Elsewhere it's often a noun, as in {@code entrySet()}.
-   */
-  private static boolean isMutatorName(CharSequence name) {
-    // The first word counts as if it followed "And".
-    return Stream.concat(Stream.of("and"), CASE_BREAKER.breakCase(name).map(Ascii::toLowerCase))
-        .collect(toAdjacentPairs())
-        .anyMatch((previous, word) -> previous.equals("and") && MUTATOR_WORDS.contains(word));
-  }
-
-  /** @param expanded whether javac packs the trailing arguments into a varargs array */
-  private Description checkArguments(
-      MethodSymbol method,
-      List<? extends ExpressionTree> args,
-      boolean expanded,
-      VisitorState state) {
-    if (method == null) {
-      return Description.NO_MATCH;
-    }
-    List<VarSymbol> params = method.getParameters();
-    for (int i = 0; i < args.size() && !params.isEmpty(); i++) {
-      VarSymbol param = params.get(Math.min(i, params.size() - 1));
-      if (isAnnotated(param, state)) {
-        state.reportMatch(
-            isVarargs(param) && !expanded
-                ? checkElements(args.get(i), state)
-                : check(args.get(i), state));
-      }
-    }
-    return Description.NO_MATCH;
-  }
-
-  @Override public Description matchVariable(VariableTree tree, VisitorState state) {
+  @Override public void checkVariable(VariableTree tree, VisitorState state) throws ErrorReport {
     VarSymbol variable = getSymbol(tree);
+    Proof proof = new Proof(state);
     // Generated accessors have no return statement to check. They return the field as-is.
     if (variable.getKind() == ElementKind.FIELD
         && variable.owner instanceof ClassSymbol owner
         && owner.getRecordComponent(variable) instanceof RecordComponent component
         && (component.accessor.flags() & Flags.GENERATED_MEMBER) != 0
         && (!isAnnotated(variable, state) || component.isVarargs())
-        && inheritsImmutableReturn(component.accessor, state)
-        && !new Proof(state).isImmutableType(variable.type)) {
-      return failure(tree);
+        && inheritsImmutableReturn(component.accessor, state)) {
+      checkingOn(tree).require(proof.isImmutableType(variable.type), MUST_BE_IMMUTABLE);
     }
     if (!isAnnotated(variable, state)) {
-      return Description.NO_MATCH;
+      return;
     }
-    if (variable.type.getKind() == TypeKind.ARRAY && !isVarargsDeclaration(variable)) {
-      return arrayDeclaration(tree);
+    if (variable.type.getKind() == TypeKind.ARRAY) {
+      // On varargs, the annotation applies to each argument, which mustn't be an array either.
+      checkingOn(tree).require(
+          isVarargsDeclaration(variable)
+              && state.getTypes().elemtype(variable.type).getKind() != TypeKind.ARRAY,
+          NOT_FOR_ARRAYS);
     }
     if (tree.getInitializer() != null) {
-      return check(tree.getInitializer(), state);
+      requireImmutable(tree.getInitializer(), state);
+      return;
     }
     Tree parent = state.getPath().getParentPath().getLeaf();
-    if (parent instanceof BindingPatternTree) {
-      Proof proof = new Proof(state);
-      return proof.isImmutableType(variable.type) || proof.isImmutableBinding(state.getPath())
-          ? Description.NO_MATCH : failure(tree);
-    }
-    if (parent instanceof EnhancedForLoopTree loop) {
-      Proof proof = new Proof(state);
-      return proof.isImmutableType(variable.type)
-              || proof.hasOnlyImmutableElements(loop.getExpression())
-          ? Description.NO_MATCH
-          : failure(tree);
-    }
-    if (variable.getKind() == ElementKind.EXCEPTION_PARAMETER) {
-      return new Proof(state).isImmutableType(variable.type) ? Description.NO_MATCH : failure(tree);
-    }
-    return Description.NO_MATCH;
+    checkingOn(tree).require(
+        proof.isImmutableType(variable.type)
+            || switch (parent) {
+              case BindingPatternTree binding -> proof.isImmutableBinding(state.getPath());
+              case EnhancedForLoopTree loop -> proof.hasOnlyImmutableElements(loop.getExpression());
+              case CatchTree handler -> false;
+              default -> true; // assigned later, and checked there
+            },
+        MUST_BE_IMMUTABLE);
   }
 
-  @Override public Description matchAssignment(AssignmentTree tree, VisitorState state) {
+  @Override public void checkAssignment(AssignmentTree tree, VisitorState state)
+      throws ErrorReport {
     ExpressionTree variable = ASTHelpers.stripParentheses(tree.getVariable());
+    Proof proof = new Proof(state);
     if (variable instanceof ArrayAccessTree access) {
-      return new Proof(state).isDeclaredImmutable(access.getExpression())
-          ? check(tree.getExpression(), state)
-          : Description.NO_MATCH;
+      if (proof.isDeclaredImmutable(access.getExpression())) {
+        requireImmutable(tree.getExpression(), state);
+      }
+      return;
     }
-    if (!(getSymbol(variable) instanceof VarSymbol var)) {
-      return Description.NO_MATCH;
+    if (!(getSymbol(variable) instanceof VarSymbol symbol)) {
+      return;
     }
-    VarSymbol declaration = new Proof(state).contractDeclaration(var);
-    if (!isAnnotated(declaration, state)) {
-      return Description.NO_MATCH;
+    VarSymbol declaration = proof.contractDeclaration(symbol);
+    if (isAnnotated(declaration, state)) {
+      requireImmutable(tree.getExpression(), isVarargsDeclaration(declaration), state);
     }
-    return isVarargsDeclaration(declaration)
-        ? checkElements(tree.getExpression(), state)
-        : check(tree.getExpression(), state);
   }
 
-  @Override public Description matchReturn(ReturnTree tree, VisitorState state) {
+  @Override public void checkReturn(ReturnTree tree, VisitorState state) throws ErrorReport {
     if (tree.getExpression() == null) {
-      return Description.NO_MATCH;
+      return;
     }
     Tree owner = state.findEnclosing(MethodTree.class, LambdaExpressionTree.class);
     MethodSymbol method =
         owner instanceof LambdaExpressionTree lambda
             ? descriptor(lambda, state)
             : (MethodSymbol) getSymbol(owner);
-    return isImmutableReturn(method, state)
-        ? check(tree.getExpression(), state)
-        : Description.NO_MATCH;
+    if (isImmutableReturn(method, state)) {
+      requireImmutable(tree.getExpression(), state);
+    }
   }
 
-  @Override public Description matchMethod(MethodTree tree, VisitorState state) {
+  @Override public void checkMethod(MethodTree tree, VisitorState state) throws ErrorReport {
     MethodSymbol method = getSymbol(tree);
-    if (isAnnotated(method, state) && method.getReturnType().getKind() == TypeKind.ARRAY) {
-      return arrayDeclaration(tree);
+    if (isAnnotated(method, state)) {
+      checkingOn(tree).require(method.getReturnType().getKind() != TypeKind.ARRAY, NOT_FOR_ARRAYS);
     }
-    int i = 0;
-    for (VariableTree param : tree.getParameters()) {
-      int index = i++;
-      if (!isAnnotated(getSymbol(param), state)) {
-        continue;
-      }
-      for (MethodSymbol parent : ASTHelpers.findSuperMethods(method, state.getTypes())) {
-        if (!isAnnotated(parent.params().get(index), state)) {
-          return strongerContract(param);
-        }
-      }
-    }
-    return Description.NO_MATCH;
-  }
-
-  @Override public Description matchLambdaExpression(
-      LambdaExpressionTree tree, VisitorState state) {
-    MethodSymbol target = descriptor(tree, state);
     int index = 0;
     for (VariableTree param : tree.getParameters()) {
-      if (isAnnotated(getSymbol(param), state) && !isAnnotated(target.params().get(index), state)) {
-        return strongerContract(param);
+      if (isAnnotated(getSymbol(param), state)) {
+        for (MethodSymbol parent : ASTHelpers.findSuperMethods(method, state.getTypes())) {
+          checkingOn(param).require(
+              isAnnotated(parent.params().get(index), state), STRONGER_CONTRACT);
+        }
       }
       index++;
     }
-    return tree.getBody() instanceof ExpressionTree body && isImmutableReturn(target, state)
-        ? check(body, state)
-        : Description.NO_MATCH;
   }
 
-  @Override public Description matchMemberReference(MemberReferenceTree tree, VisitorState state) {
-    MethodSymbol method = getSymbol(tree);
-    if (modifiesImmutableInstance(tree.getQualifierExpression(), method, state)) {
-      return mutation(tree, method);
+  @Override public void checkLambdaExpression(LambdaExpressionTree tree, VisitorState state)
+      throws ErrorReport {
+    MethodSymbol target = descriptor(tree, state);
+    int index = 0;
+    for (VariableTree param : tree.getParameters()) {
+      if (isAnnotated(getSymbol(param), state)) {
+        checkingOn(param).require(
+            isAnnotated(target.params().get(index), state), STRONGER_CONTRACT);
+      }
+      index++;
     }
+    if (tree.getBody() instanceof ExpressionTree body && isImmutableReturn(target, state)) {
+      requireImmutable(body, state);
+    }
+  }
+
+  @Override public void checkMemberReference(MemberReferenceTree tree, VisitorState state)
+      throws ErrorReport {
+    MethodSymbol method = getSymbol(tree);
     MethodSymbol target = descriptor(tree, state);
     JCMemberReference ref = (JCMemberReference) tree;
     List<Type> supplied = state.getTypes().findDescriptorType(getType(tree)).getParameterTypes();
@@ -308,9 +252,14 @@ public final class ImmutableInstanceCheck extends BugChecker
     // An unbound reference uses the first supplied value as the receiver.
     int receivers = ref.kind.isUnbound() ? 1 : 0;
     Proof proof = new Proof(state);
-    if (receivers == 1 && isAnnotated(target.params().head, state)
-        && !proof.isImmutableType(supplied.get(0)) && isMutatorName(method.name)) {
-      return mutation(tree, method);
+    checkingOn(tree).require(
+        !modifiesImmutableInstance(tree.getQualifierExpression(), method, state),
+        MUST_NOT_BE_MODIFIED,
+        method.name);
+    if (receivers == 1
+        && isAnnotated(target.params().head, state)
+        && !proof.isImmutableType(supplied.get(0))) {
+      checkingOn(tree).require(!isMutatorName(method.name), MUST_NOT_BE_MODIFIED, method.name);
     }
     for (int i = receivers; i < supplied.size() && !params.isEmpty(); i++) {
       VarSymbol param = params.get(Math.min(i - receivers, params.size() - 1));
@@ -323,27 +272,101 @@ public final class ImmutableInstanceCheck extends BugChecker
       if (isAnnotated(input, state) && isVarargs(input) == elements) {
         continue;
       }
-      boolean immutable = elements
-          ? proof.hasOnlyImmutableElements(supplied.get(i))
-          : proof.isImmutableType(supplied.get(i));
-      if (!immutable) {
-        return failure(tree);
-      }
+      checkingOn(tree).require(
+          elements
+              ? proof.hasOnlyImmutableElements(supplied.get(i))
+              : proof.isImmutableType(supplied.get(i)),
+          MUST_BE_IMMUTABLE);
     }
     if (isImmutableReturn(target, state)) {
       Type result =
           method.isConstructor()
               ? getType(tree.getQualifierExpression())
               : ref.referentType.getReturnType();
-      if (result.getKind() == TypeKind.ARRAY
-          || (!isImmutableReturn(method, state)
-              && !proof.isImmutableType(result)
-              && !Proof.isUnconditionalFactory(
-                  method.owner.getQualifiedName() + "." + method.name))) {
-        return failure(tree);
+      checkingOn(tree)
+          .require(result.getKind() != TypeKind.ARRAY, MUST_BE_IMMUTABLE)
+          .require(
+              isImmutableReturn(method, state)
+                  || proof.isImmutableType(result)
+                  || Proof.isUnconditionalFactory(
+                      method.owner.getQualifiedName() + "." + method.name),
+              MUST_BE_IMMUTABLE);
+    }
+  }
+
+  /** @param expanded true for {@code log("a", "b")}; false for {@code log(array)} */
+  private void checkArguments(
+      MethodSymbol method,
+      List<? extends ExpressionTree> args,
+      boolean expanded,
+      VisitorState state)
+      throws ErrorReport {
+    if (method == null) {
+      return;
+    }
+    List<VarSymbol> params = method.getParameters();
+    for (int i = 0; i < args.size() && !params.isEmpty(); i++) {
+      VarSymbol param = params.get(Math.min(i, params.size() - 1));
+      if (isAnnotated(param, state)) {
+        requireImmutable(args.get(i), isVarargs(param) && !expanded, state);
       }
     }
-    return Description.NO_MATCH;
+  }
+
+  private void requireImmutable(ExpressionTree value, VisitorState state) throws ErrorReport {
+    requireImmutable(value, false, state);
+  }
+
+  /** @param elementsOnly true for {@code array} in {@code log(array)}, if log() takes varargs */
+  private void requireImmutable(ExpressionTree value, boolean elementsOnly, VisitorState state)
+      throws ErrorReport {
+    Proof proof = new Proof(state);
+    checkingOn(value).require(
+        elementsOnly ? proof.hasOnlyImmutableElements(value) : proof.isImmutable(value),
+        MUST_BE_IMMUTABLE);
+  }
+
+  /**
+   * For {@code new Base(list) {}}, returns {@code Base(List)}, which the anonymous class's
+   * constructor calls. Its own constructor doesn't copy the parameter annotations.
+   */
+  private static MethodSymbol constructorOf(NewClassTree tree) {
+    if (tree.getClassBody() != null) {
+      for (MethodTree constructor : ASTHelpers.getConstructors(tree.getClassBody())) {
+        for (Tree statement : constructor.getBody().getStatements()) {
+          if (statement instanceof ExpressionStatementTree expr
+              && expr.getExpression() instanceof MethodInvocationTree call
+              && getSymbol(call).isConstructor()) {
+            return getSymbol(call);
+          }
+        }
+      }
+    }
+    return getSymbol(tree);
+  }
+
+  /** True for {@code list.add(x)} and {@code list::add}, if {@code list} is annotated. */
+  private static boolean modifiesImmutableInstance(
+      ExpressionTree receiver, MethodSymbol method, VisitorState state) {
+    if (receiver == null || method.isStatic() || method.isConstructor()) {
+      return false;
+    }
+    Type type = getType(receiver);
+    Proof proof = new Proof(state);
+    // The name is checked first: finding out how a pattern binding was declared is costly.
+    // An immutable type such as String can name a method replace() without modifying anything.
+    return type != null
+        && isMutatorName(method.name)
+        && proof.isDeclaredImmutable(receiver)
+        && !proof.isImmutableType(type);
+  }
+
+  /** True for {@code setFoo} and {@code getAndSet}; false for {@code entrySet}. */
+  private static boolean isMutatorName(CharSequence name) {
+    // The first word counts as if it followed "And".
+    return Stream.concat(Stream.of("and"), CASE_BREAKER.breakCase(name).map(Ascii::toLowerCase))
+        .collect(toAdjacentPairs())
+        .anyMatch((previous, word) -> previous.equals("and") && MUTATOR_WORDS.contains(word));
   }
 
   private static MethodSymbol descriptor(ExpressionTree tree, VisitorState state) {
@@ -360,7 +383,7 @@ public final class ImmutableInstanceCheck extends BugChecker
         && method.params().last() == symbol;
   }
 
-  /** Whether {@code variable} is a varargs parameter or the field of a varargs record component. */
+  /** True for {@code v} in {@code void log(Object... v)} and {@code record Row(Object... v)}. */
   private static boolean isVarargsDeclaration(VarSymbol variable) {
     return isVarargs(variable)
         // A lambda's parameters aren't those of a method symbol.
@@ -384,40 +407,10 @@ public final class ImmutableInstanceCheck extends BugChecker
             .anyMatch(parent -> isAnnotated(parent, state));
   }
 
-  private Description strongerContract(Tree param) {
-    return buildDescription(param)
-        .setMessage("Cannot add @ImmutableInstance to a parameter that accepts mutable values")
-        .build();
-  }
-
-  private Description check(ExpressionTree value, VisitorState state) {
-    return new Proof(state).isImmutable(value) ? Description.NO_MATCH : failure(value);
-  }
-
-  private Description checkElements(ExpressionTree array, VisitorState state) {
-    return new Proof(state).hasOnlyImmutableElements(array) ? Description.NO_MATCH : failure(array);
-  }
-
-  private Description mutation(Tree tree, MethodSymbol method) {
-    return buildDescription(tree)
-        .setMessage(
-            method.name + "() looks like a mutator; an @ImmutableInstance must not be modified")
-        .build();
-  }
-
-  private Description arrayDeclaration(Tree tree) {
-    return buildDescription(tree)
-        .setMessage("@ImmutableInstance cannot be applied to an array, which is always mutable")
-        .build();
-  }
-
-  private Description failure(Tree tree) {
-    return buildDescription(tree)
-        .setMessage("Value must be immutable; cannot establish immutability of this source")
-        .build();
-  }
-
-  /** Recognizes shallowly immutable types, and expressions whose declared type loses that fact. */
+  /**
+   * Tells that {@code ImmutableList<StringBuilder>} is an immutable type, and that {@code
+   * List.of(x)} is an immutable value although {@code List} isn't an immutable type.
+   */
   private static final class Proof {
     private final VisitorState state;
     private final Set<VarSymbol> following = new HashSet<>();
@@ -447,8 +440,8 @@ public final class ImmutableInstanceCheck extends BugChecker
     }
 
     /**
-     * Whether instances of the class are immutable themselves, regardless of what they refer to.
-     * That's why Error Prone's own analysis isn't used: it also requires immutable type arguments.
+     * True for {@code ImmutableList<StringBuilder>}. Error Prone's own analysis isn't used because
+     * it's false for it: it also requires immutable type arguments.
      */
     private boolean isImmutableClass(Type type) {
       TypeSymbol symbol = type.tsym;
@@ -481,7 +474,10 @@ public final class ImmutableInstanceCheck extends BugChecker
           && isImmutableType(state.getTypes().elemtype(type));
     }
 
-    /** Whether an array passed as varargs holds only immutable values. */
+    /**
+     * True for {@code new Object[] {"a", 1}}, any {@code String[]}, and {@code args} declared as
+     * {@code @ImmutableInstance Object... args}.
+     */
     boolean hasOnlyImmutableElements(ExpressionTree expression) {
       ExpressionTree array = ASTHelpers.stripParentheses(expression);
       if (array.getKind() == Tree.Kind.NULL_LITERAL) {
@@ -503,11 +499,14 @@ public final class ImmutableInstanceCheck extends BugChecker
       }
       // Every branch must qualify, even if another one is declared immutable.
       return hasBranches(array)
-          ? allBranchesMatch(array, this::hasOnlyImmutableElements)
+          ? branches(array).allMatch(this::hasOnlyImmutableElements)
           : isDeclaredImmutable(array);
     }
 
-    /** Whether {@code expression} is declared with the annotation, rather than inferred. */
+    /**
+     * True for {@code list}, {@code (List<?>) list} and {@code names()}, if {@code list} and {@code
+     * names()} are annotated. False for {@code List.of()}: immutable, but not declared to be.
+     */
     boolean isDeclaredImmutable(ExpressionTree expression) {
       ExpressionTree value = ASTHelpers.stripParentheses(expression);
       if (value instanceof TypeCastTree cast) {
@@ -520,17 +519,17 @@ public final class ImmutableInstanceCheck extends BugChecker
         return isDeclaredImmutable(assignment.getVariable());
       }
       if (hasBranches(value)) {
-        // The value may be any of the branches.
-        return !allBranchesMatch(value, branch -> !isDeclaredImmutable(branch));
+        return branches(value).anyMatch(this::isDeclaredImmutable);
       }
       if (value instanceof MethodInvocationTree call) {
         return hasImmutableContract(getSymbol(call));
       }
-      if (!(getSymbol(value) instanceof VarSymbol var)) {
+      if (!(getSymbol(value) instanceof VarSymbol symbol)) {
         return false;
       }
-      if (var.getKind() == ElementKind.BINDING_VARIABLE && ASTHelpers.isConsideredFinal(var)) {
-        TreePath binding = bindingPath(JavacTrees.instance(state.context).getPath(var));
+      if (symbol.getKind() == ElementKind.BINDING_VARIABLE
+          && ASTHelpers.isConsideredFinal(symbol)) {
+        TreePath binding = bindingPath(JavacTrees.instance(state.context).getPath(symbol));
         RecordComponent component = boundComponent(binding);
         if (component != null) {
           return hasImmutableContract(component.accessor);
@@ -541,11 +540,13 @@ public final class ImmutableInstanceCheck extends BugChecker
           return true;
         }
       }
-      return isAnnotated(contractDeclaration(var), state);
+      return isAnnotated(contractDeclaration(symbol), state);
     }
 
-    // Includes element contracts: class files retain the accessor annotation, not the component's
-    // varargs flag. Only immutableReturn() proves the returned object itself immutable.
+    /**
+     * True for {@code row.values()} of {@code record Row(@ImmutableInstance Object... values)},
+     * where the contract is on the elements. {@code isImmutableReturn()} is false for it.
+     */
     private boolean hasImmutableContract(MethodSymbol method) {
       return isAnnotated(method, state) || inheritsImmutableReturn(method, state);
     }
@@ -583,37 +584,40 @@ public final class ImmutableInstanceCheck extends BugChecker
       if (value instanceof MethodInvocationTree call) {
         return isImmutableReturn(getSymbol(call), state) || isImmutableFactoryCall(call);
       }
-      if (getSymbol(value) instanceof VarSymbol var) {
-        if (isAnnotated(contractDeclaration(var), state)) {
+      if (getSymbol(value) instanceof VarSymbol symbol) {
+        if (isAnnotated(contractDeclaration(symbol), state)) {
           return true;
         }
-        if (!ASTHelpers.isConsideredFinal(var)) {
+        if (!ASTHelpers.isConsideredFinal(symbol)) {
           return false;
         }
-        if (var.getKind() == ElementKind.BINDING_VARIABLE) {
-          return isImmutableBinding(JavacTrees.instance(state.context).getPath(var));
+        if (symbol.getKind() == ElementKind.BINDING_VARIABLE) {
+          return isImmutableBinding(JavacTrees.instance(state.context).getPath(symbol));
         }
-        if (var.getKind() == ElementKind.LOCAL_VARIABLE || isFieldOfSameTopLevelClass(var)) {
-          TreePath path = JavacTrees.instance(state.context).getPath(var);
+        if (symbol.getKind() == ElementKind.LOCAL_VARIABLE || isFieldOfSameTopLevelClass(symbol)) {
+          TreePath path = JavacTrees.instance(state.context).getPath(symbol);
           if (path != null && path.getLeaf() instanceof VariableTree declaration) {
-            return hasImmutableSource(var, declaration, path.getParentPath().getLeaf());
+            return hasImmutableSource(symbol, declaration, path.getParentPath().getLeaf());
           }
         }
       }
-      return allBranchesMatch(value, this::isImmutable);
+      return hasBranches(value) && branches(value).allMatch(this::isImmutable);
     }
 
-    /** Whether the only value ever assigned to the final or effectively final {@code var} is. */
-    private boolean hasImmutableSource(VarSymbol var, VariableTree declaration, Tree parent) {
+    /**
+     * True for {@code x} in {@code final List<String> x = List.of();}, and in {@code for (Object x
+     * : args)} if {@code args} is an annotated varargs parameter.
+     */
+    private boolean hasImmutableSource(VarSymbol symbol, VariableTree declaration, Tree parent) {
       if (declaration.getInitializer() != null) {
         // Constants can refer to each other in a cycle.
-        if (!following.add(var)) {
+        if (!following.add(symbol)) {
           return false;
         }
         try {
           return isImmutable(declaration.getInitializer());
         } finally {
-          following.remove(var);
+          following.remove(symbol);
         }
       }
       return parent instanceof EnhancedForLoopTree loop
@@ -622,71 +626,77 @@ public final class ImmutableInstanceCheck extends BugChecker
     }
 
     /**
-     * A final field always holds its initializer's value. Other top-level classes may not have been
-     * attributed yet, so their fields need the annotation.
+     * {@code static final List<String> NAMES = List.of();} is only followed to {@code List.of()}
+     * from the same top-level class. Other classes may not have been attributed yet.
      */
-    private boolean isFieldOfSameTopLevelClass(VarSymbol var) {
-      return var.getKind() == ElementKind.FIELD
+    private boolean isFieldOfSameTopLevelClass(VarSymbol symbol) {
+      return symbol.getKind() == ElementKind.FIELD
           && getSymbol(state.findEnclosing(ClassTree.class)) instanceof ClassSymbol user
-          && var.outermostClass() == user.outermostClass();
+          && symbol.outermostClass() == user.outermostClass();
     }
 
-    /** An implicitly typed lambda parameter gets its contract from the functional interface. */
-    private VarSymbol contractDeclaration(VarSymbol var) {
-      if (var.getKind() != ElementKind.PARAMETER) {
-        return var;
+    /**
+     * For {@code v} in {@code Sink sink = v -> {...}}, returns the parameter of {@code Sink}'s
+     * method, which may be annotated. Returns {@code symbol} itself if it isn't a lambda parameter.
+     */
+    private VarSymbol contractDeclaration(VarSymbol symbol) {
+      if (symbol.getKind() != ElementKind.PARAMETER) {
+        return symbol;
       }
       for (Tree enclosing : state.getPath()) {
         if (enclosing instanceof LambdaExpressionTree lambda) {
           int index = 0;
           for (VariableTree parameter : lambda.getParameters()) {
-            if (var.equals(getSymbol(parameter))) {
+            if (symbol.equals(getSymbol(parameter))) {
               return descriptor(lambda, state).params().get(index);
             }
             index++;
           }
         }
       }
-      return var;
+      return symbol;
     }
 
     private static boolean hasBranches(ExpressionTree value) {
       return value instanceof ConditionalExpressionTree || value instanceof SwitchExpressionTree;
     }
 
-    private static boolean allBranchesMatch(
-        ExpressionTree value, Predicate<ExpressionTree> matches) {
+    /** For {@code a ? b : c}, returns b and c. For a switch expression, what it can yield. */
+    private static Stream<ExpressionTree> branches(ExpressionTree value) {
       if (value instanceof ConditionalExpressionTree conditional) {
-        return matches.test(conditional.getTrueExpression())
-            && matches.test(conditional.getFalseExpression());
+        return Stream.of(conditional.getTrueExpression(), conditional.getFalseExpression());
       }
       if (!(value instanceof SwitchExpressionTree selection)) {
-        return false;
+        return Stream.empty();
       }
-      class YieldChecker extends TreeScanner<Void, Void> {
-        boolean allImmutable = true;
+      // A nested switch expression owns its yields.
+      Walker<Tree> walker =
+          Walker.inTree(
+              node -> node instanceof SwitchExpressionTree ? Stream.empty() : childrenOf(node));
+      return selection.getCases().stream()
+          .flatMap(
+              branch ->
+                  branch.getBody() instanceof ExpressionTree result
+                      ? Stream.of(result)
+                      : walker.preOrderFrom(branch)
+                          .filter(YieldTree.class::isInstance)
+                          .map(node -> ((YieldTree) node).getValue()));
+    }
 
-        @Override public Void visitYield(YieldTree tree, Void unused) {
-          allImmutable &= matches.test(tree.getValue());
-          return null;
-        }
-
-        @Override public Void visitSwitchExpression(SwitchExpressionTree nested, Void unused) {
-          // Nested switches own their yields. Check them only if they supply a result.
-          return null;
-        }
-      }
-      YieldChecker yields = new YieldChecker();
-      for (CaseTree branch : selection.getCases()) {
-        if (branch.getBody() instanceof ExpressionTree result) {
-          if (!matches.test(result)) {
-            return false;
-          }
-        } else {
-          yields.scan(branch, null);
-        }
-      }
-      return yields.allImmutable;
+    /** For {@code a ? b : c}, returns a, b and c. */
+    private static Stream<Tree> childrenOf(Tree node) {
+      List<Tree> children = new ArrayList<>();
+      node.accept(
+          new TreeScanner<Void, Void>() {
+            @Override public Void scan(Tree child, Void unused) {
+              if (child != null) {
+                children.add(child);
+              }
+              return null;
+            }
+          },
+          null);
+      return children.stream();
     }
 
     private static TreePath bindingPath(TreePath declaration) {
@@ -694,6 +704,7 @@ public final class ImmutableInstanceCheck extends BugChecker
           declaration, BindingPatternTree.class);
     }
 
+    /** For {@code b} in {@code o instanceof Row(var a, var b)}, returns Row's second component. */
     private static RecordComponent boundComponent(TreePath binding) {
       if (binding == null
           || !(binding.getParentPath().getLeaf() instanceof DeconstructionPatternTree pattern)
@@ -719,7 +730,10 @@ public final class ImmutableInstanceCheck extends BugChecker
       return matched != null && isImmutable(matched);
     }
 
-    /** The expression that the type pattern at {@code binding} tests, if it isn't nested. */
+    /**
+     * For {@code list} in {@code o instanceof List<?> list} or {@code case List<?> list} of {@code
+     * switch (o)}, returns {@code o}. Returns null for a binding nested in a record pattern.
+     */
     private static ExpressionTree matchedExpression(TreePath binding) {
       if (binding == null
           || binding.getParentPath().getLeaf() instanceof DeconstructionPatternTree) {
@@ -780,7 +794,7 @@ public final class ImmutableInstanceCheck extends BugChecker
       };
     }
 
-    /** A collection that the expression creates, so that nothing else refers to it. */
+    /** True for {@code new ArrayList<>(names)}: nothing else refers to it. */
     private static boolean isNewJdkCollection(ExpressionTree expression) {
       return ASTHelpers.stripParentheses(expression) instanceof NewClassTree created
           && created.getClassBody() == null
@@ -789,7 +803,7 @@ public final class ImmutableInstanceCheck extends BugChecker
           && getType(created).tsym.packge().getQualifiedName().contentEquals("java.util");
     }
 
-    /** A fresh collection is safe to wrap, but not to return as-is. */
+    /** True for {@code toCollection(ArrayList::new)}: safe to wrap, but not to return as is. */
     private static boolean collectsIntoFreshCollection(ExpressionTree collector) {
       return ASTHelpers.stripParentheses(collector) instanceof MethodInvocationTree call
           && getSymbol(call).owner.getQualifiedName().contentEquals("java.util.stream.Collectors")
@@ -801,8 +815,8 @@ public final class ImmutableInstanceCheck extends BugChecker
     }
 
     /**
-     * Whether {@code collector} directly calls or references a factory whose results callers may
-     * not assume to be mutable. That includes {@code toList()}, whose mutability is unspecified.
+     * True for {@code toUnmodifiableList()}, {@code collectingAndThen(toList(), List::copyOf)}, and
+     * {@code toList()}, whose mutability is unspecified. False for a collector held in a variable.
      */
     private static boolean isImmutableCollector(ExpressionTree collector) {
       ExpressionTree expression = ASTHelpers.stripParentheses(collector);
