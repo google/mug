@@ -51,8 +51,10 @@ import java.lang.annotation.Target;
  *       ArrayList<>()} doesn't, though both are {@code List}s.
  *   <li><b>The instance, not the objects it refers to.</b> The size, order and element references
  *       of an immutable list cannot change, but the elements may be mutable: {@code List.of(new
- *       StringBuilder())} qualifies. So does any record, whatever its components are, and any
- *       lambda, whatever it captures.
+ *       StringBuilder())} qualifies. So does any record, whatever its components are. A method
+ *       reference qualifies when it captures no state (such as {@code String::length}) or is bound
+ *       to an immutable receiver (such as {@code immutableList::size}); a lambda does not unless
+ *       its functional interface is {@code @Immutable}.
  *   <li><b>The instance, not just this reference to it.</b> {@code
  *       Collections.unmodifiableList(list)} doesn't qualify: it can't be modified directly, but its
  *       content changes if {@code list} is modified elsewhere. {@code List.copyOf(list)} and
@@ -76,8 +78,9 @@ import java.lang.annotation.Target;
  * Wrapping a fresh collection with {@code collectingAndThen(toCollection(ArrayList::new),
  * Collections::unmodifiableList)} is accepted.
  *
- * <p>A view of an immutable collection, namely {@code keySet()}, {@code values()}, {@code
- * entrySet()} or {@code subList()}, is an immutable instance too.
+ * <p>A view of an immutable collection or map, such as {@code keySet()}, {@code values()},
+ * {@code entrySet()}, {@code subList()}, {@code reversed()}, and the sorted, navigable, and
+ * sequenced sub-views, is an immutable instance too.
  *
  * <p>A {@code final} field or effectively final local variable needs no annotation if its
  * initializer is an immutable instance. For fields, this only applies within the same top-level

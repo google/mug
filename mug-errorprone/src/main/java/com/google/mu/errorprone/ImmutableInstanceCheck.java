@@ -16,6 +16,7 @@ import com.google.errorprone.annotations.ImmutableTypeParameter;
 import com.google.errorprone.bugpatterns.BugChecker;
 import com.google.errorprone.bugpatterns.threadsafety.WellKnownMutability;
 import com.google.errorprone.suppliers.Supplier;
+import com.google.errorprone.suppliers.Suppliers;
 import com.google.errorprone.util.ASTHelpers;
 import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.util.CaseBreaker;
@@ -32,6 +33,7 @@ import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.InstanceOfTree;
 import com.sun.source.tree.LambdaExpressionTree;
 import com.sun.source.tree.MemberReferenceTree;
+import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.NewClassTree;
@@ -56,22 +58,26 @@ import com.sun.tools.javac.code.Type;
 import com.sun.tools.javac.code.Type.IntersectionClassType;
 import com.sun.tools.javac.tree.JCTree.JCMemberReference;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 import javax.lang.model.element.ElementKind;
+import javax.lang.model.element.NestingKind;
 import javax.lang.model.type.TypeKind;
 
 /**
  * Checks that values supplied under the {@code @ImmutableInstance} contract are immutable, that
- * mutator methods aren't called on them, and that the annotation isn't applied to arrays.
+ * mutator methods aren't called on them, and that the annotation isn't applied to arrays,
+ * primitives, or {@code void} methods.
  */
 @AutoService(BugChecker.class)
 @BugPattern(
     summary =
         "@ImmutableInstance values must come from immutable sources and must not be modified;"
-            + " arrays cannot be annotated",
+            + " arrays, primitives, and void methods cannot be annotated",
     link = "https://google.github.io/mug/apidocs/com/google/mu/annotations/ImmutableInstance.html",
     linkType = LinkType.CUSTOM,
     severity = ERROR)
@@ -97,6 +103,8 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
 
   private static final Supplier<WellKnownMutability> KNOWN_TYPES = VisitorState.memoize(
       state -> WellKnownMutability.fromFlags(state.errorProneOptions().getFlags()));
+  private static final Supplier<Type> COLLECTION_TYPE = Suppliers.typeFromClass(Collection.class);
+  private static final Supplier<Type> MAP_TYPE = Suppliers.typeFromClass(Map.class);
 
   /** Mug's own immutable classes. None of them can be subclassed outside of Mug. */
   private static final ImmutableSet<String> MUG_IMMUTABLE_CLASSES = ImmutableSet.of(
@@ -113,8 +121,13 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
       "com.google.mu.util.graph.ShortestPath",
       "com.google.mu.util.stream.Joiner");
 
-  private static final ImmutableSet<String> VIEW_METHODS =
-      ImmutableSet.of("keySet", "values", "entrySet", "subList");
+  private static final ImmutableSet<String> VIEW_METHODS = ImmutableSet.of(
+      "keySet", "values", "entrySet",
+      "sequencedKeySet", "sequencedValues", "sequencedEntrySet",
+      "navigableKeySet", "descendingKeySet",
+      "subList", "reversed",
+      "subSet", "headSet", "tailSet", "descendingSet",
+      "subMap", "headMap", "tailMap", "descendingMap");
 
   private static final CaseBreaker CASE_BREAKER = new CaseBreaker();
   private static final ImmutableSet<String> MUTATOR_WORDS = ImmutableSet.of(
@@ -362,7 +375,7 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
    */
   private static final class Proof {
     private final VisitorState state;
-    private final Set<VarSymbol> following = new HashSet<>();
+    private final Set<VarSymbol> visited = new HashSet<>();
 
     Proof(VisitorState state) {
       this.state = state;
@@ -477,9 +490,8 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
       if (type.getKind() == TypeKind.ARRAY) {
         return false;
       }
-      if (value instanceof LambdaExpressionTree || value instanceof MemberReferenceTree) {
-        // What a lambda captures and the receiver of a method reference never change.
-        return true;
+      if (value instanceof MemberReferenceTree ref) {
+        return isImmutableMemberReference(ref);
       }
       if (value instanceof TypeCastTree cast) {
         return isImmutable(cast.getExpression());
@@ -513,19 +525,55 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
     }
 
     /**
+     * True for {@code String::length}, {@code ArrayList::new}, and {@code immutableList::size};
+     * false for {@code counter::incrementAndGet} and local-class constructors.
+     */
+    private boolean isImmutableMemberReference(MemberReferenceTree ref) {
+      return switch (((JCMemberReference) ref).kind) {
+        case UNBOUND, STATIC, ARRAY_CTOR -> true;
+        case TOPLEVEL -> !canCaptureLocals(getSymbol(ref).owner);
+        case BOUND -> isImmutable(ref.getQualifierExpression());
+        case SUPER -> isImmutableType(superReceiverType(ref));
+        case IMPLICIT_INNER ->
+            !canCaptureLocals(getSymbol(ref).owner)
+                && isImmutableType(getType(ref.getQualifierExpression()).getEnclosingType());
+      };
+    }
+
+    /**
+     * For {@code Outer.super::foo}, returns {@code Outer}; for {@code super::foo}, {@code this}.
+     */
+    private Type superReceiverType(MemberReferenceTree ref) {
+      if (ref.getQualifierExpression() instanceof MemberSelectTree select) {
+        Type qualifier = getType(select.getExpression());
+        if (qualifier != null && !qualifier.isInterface()) {
+          return qualifier;
+        }
+      }
+      return getSymbol(state.findEnclosing(ClassTree.class)).type;
+    }
+
+    /** True for a local class like {@code class Local {}} inside a method, not a local record. */
+    private static boolean canCaptureLocals(Symbol symbol) {
+      return symbol instanceof ClassSymbol clazz
+          && clazz.getNestingKind() == NestingKind.LOCAL
+          && !clazz.isStatic();
+    }
+
+    /**
      * True for {@code x} in {@code final List<String> x = List.of();}, and in {@code for (Object x
      * : strings)} if {@code strings} is a String array.
      */
     private boolean hasImmutableSource(VarSymbol symbol, VariableTree declaration, Tree parent) {
       if (declaration.getInitializer() != null) {
         // Constants can refer to each other in a cycle.
-        if (!following.add(symbol)) {
+        if (!visited.add(symbol)) {
           return false;
         }
         try {
           return isImmutable(declaration.getInitializer());
         } finally {
-          following.remove(symbol);
+          visited.remove(symbol);
         }
       }
       return parent instanceof EnhancedForLoopTree loop
@@ -676,13 +724,19 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
       return isUnconditionalFactory(name);
     }
 
-    /** True for {@code map.keySet()} and {@code list.subList(0, 1)}, if map and list are. */
+    /**
+     * True for collection/map views such as {@code map.keySet()}, {@code list.subList(0, 1)},
+     * {@code list.reversed()}, and {@code navigableMap.descendingMap()} on an immutable receiver.
+     */
     private boolean isViewOfImmutableCollection(MethodInvocationTree call) {
       MethodSymbol method = getSymbol(call);
       ExpressionTree receiver = ASTHelpers.getReceiver(call);
       return receiver != null
+          && !method.isStatic()
           && VIEW_METHODS.contains(method.name.toString())
           && method.owner.packge().getQualifiedName().contentEquals("java.util")
+          && (ASTHelpers.isSubtype(method.owner.type, COLLECTION_TYPE.get(state), state)
+              || ASTHelpers.isSubtype(method.owner.type, MAP_TYPE.get(state), state))
           && isImmutable(receiver);
     }
 
