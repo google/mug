@@ -66,7 +66,8 @@ import java.lang.annotation.Target;
  * inferred. Reassignments must also satisfy the contract.
  *
  * <p>Arrays are mutable, so this annotation cannot be applied to an array, including a varargs
- * parameter such as {@code String... names}.
+ * parameter such as {@code String... names}. Nor can it be applied to a primitive or to a {@code
+ * void} method, where it would mean nothing.
  *
  * <p>{@code Collectors.toList()}, {@code toSet()} and {@code toMap()} don't specify whether their
  * results can be modified. The results are accepted, because callers may not assume that they can.

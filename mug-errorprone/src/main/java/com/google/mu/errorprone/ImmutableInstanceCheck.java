@@ -90,6 +90,8 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
       "%s() looks like a mutator; an @ImmutableInstance must not be modified";
   private static final String NOT_FOR_ARRAYS =
       "@ImmutableInstance cannot be applied to an array, which is always mutable";
+  private static final String NOT_FOR_NON_OBJECTS =
+      "@ImmutableInstance cannot be applied to %s, which isn't an object";
   private static final String STRONGER_CONTRACT =
       "Cannot add @ImmutableInstance to a parameter that accepts mutable values";
 
@@ -150,7 +152,7 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
     if (!isAnnotated(variable, state)) {
       return;
     }
-    checkingOn(tree).require(variable.type.getKind() != TypeKind.ARRAY, NOT_FOR_ARRAYS);
+    requireAnnotatableType(tree, variable.type);
     if (tree.getInitializer() != null) {
       requireImmutable(tree.getInitializer(), state);
       return;
@@ -195,7 +197,7 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
   @Override public void checkMethod(MethodTree tree, VisitorState state) throws ErrorReport {
     MethodSymbol method = getSymbol(tree);
     if (isAnnotated(method, state)) {
-      checkingOn(tree).require(method.getReturnType().getKind() != TypeKind.ARRAY, NOT_FOR_ARRAYS);
+      requireAnnotatableType(tree, method.getReturnType());
     }
     int index = 0;
     for (VariableTree param : tree.getParameters()) {
@@ -279,6 +281,13 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
         requireImmutable(args.get(i), state);
       }
     }
+  }
+
+  /** Rejects {@code String[]}, {@code int} and {@code void} as the type of an annotated value. */
+  private void requireAnnotatableType(Tree declaration, Type type) throws ErrorReport {
+    checkingOn(declaration)
+        .require(type.getKind() != TypeKind.ARRAY, NOT_FOR_ARRAYS)
+        .require(!type.isPrimitiveOrVoid(), NOT_FOR_NON_OBJECTS, type);
   }
 
   private void requireImmutable(ExpressionTree value, VisitorState state) throws ErrorReport {

@@ -53,7 +53,7 @@ send(names);                                           // ERROR, unless `names` 
   immutable factory or collector, or if it comes from another `@ImmutableInstance` declaration.
 * Calling a mutator-named method (`add()`, `put()`, `remove()`, `clear()`, `set()`, `sort()`
   etc.) on an `@ImmutableInstance` value is an error.
-* Arrays, including varargs parameters, cannot be annotated.
+* Arrays (including varargs parameters), primitives and `void` methods cannot be annotated.
 * To suppress, use `@SuppressWarnings("ImmutableInstanceCheck")`.
 
 See the

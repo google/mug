@@ -2329,4 +2329,38 @@ public final class ImmutableInstanceCheckTest {
             """)
         .doTest();
   }
+
+  @Test
+  public void primitivesAndVoidCannotBeAnnotated() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.List;
+
+            class Test {
+              // BUG: Diagnostic contains: cannot be applied to void
+              @ImmutableInstance void set(List<String> names) {}
+              // BUG: Diagnostic contains: cannot be applied to int
+              @ImmutableInstance int size() { return 0; }
+              // BUG: Diagnostic contains: cannot be applied to boolean
+              void flag(@ImmutableInstance boolean on) {}
+              // BUG: Diagnostic contains: cannot be applied to long
+              @ImmutableInstance long field;
+              // BUG: Diagnostic contains: cannot be applied to int
+              record Row(@ImmutableInstance int id) {}
+              interface Api {
+                // BUG: Diagnostic contains: cannot be applied to void
+                @ImmutableInstance void run();
+              }
+              void test() {
+                // BUG: Diagnostic contains: cannot be applied to char
+                @ImmutableInstance char local = 'a';
+              }
+              @ImmutableInstance Integer boxed() { return 1; }
+              @ImmutableInstance List<String> names() { return List.of(); }
+            }
+            """)
+        .doTest();
+  }
 }

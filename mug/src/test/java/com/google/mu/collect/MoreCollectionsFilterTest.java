@@ -20,6 +20,7 @@ import static java.util.stream.Collectors.toList;
 import static java.util.stream.IntStream.range;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -172,9 +173,8 @@ public class MoreCollectionsFilterTest {
         .inOrder();
   }
 
-  @SuppressWarnings("ImmutableInstanceCheck") // deliberately not a RandomAccess list
   @Test public void filter_nonRandomAccessList() {
-    List<Integer> list = new LinkedList<>(List.of(1, -2, 3, -4, 5));
+    List<Integer> list = Collections.unmodifiableList(new LinkedList<>(List.of(1, -2, 3, -4, 5)));
     assertThat(filter(list, x -> x > 0)).containsExactly(1, 3, 5).inOrder();
   }
 }

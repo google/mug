@@ -476,7 +476,6 @@ public final class EmailAddress {
    * @since 10.3
    */
   @ImmutableInstance
-  @SuppressWarnings("ImmutableInstanceCheck") // the wrapped list is never shared
   public static List<EmailAddress> parseAddressList(
       String addressList, Consumer<? super String> ifInvalid) {
     requireNonNull(ifInvalid);
@@ -489,7 +488,9 @@ public final class EmailAddress {
         ifInvalid.accept(s);
       }
     }
-    return unmodifiableList(result);
+    @SuppressWarnings("ImmutableInstanceCheck") // result is never shared
+    @ImmutableInstance List<EmailAddress> addresses = unmodifiableList(result);
+    return addresses;
   }
 
   @Override public boolean equals(Object obj) {
