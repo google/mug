@@ -502,7 +502,8 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
       if (value instanceof MethodInvocationTree call) {
         return isImmutableReturn(getSymbol(call), state)
             || isImmutableFactoryCall(call)
-            || isViewOfImmutableCollection(call);
+            || isViewOfImmutableCollection(call)
+            || isNullCheckOfImmutable(call);
       }
       if (getSymbol(value) instanceof VarSymbol symbol) {
         if (isAnnotated(contractDeclaration(symbol), state)) {
@@ -738,6 +739,22 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
           && (ASTHelpers.isSubtype(method.owner.type, COLLECTION_TYPE.get(state), state)
               || ASTHelpers.isSubtype(method.owner.type, MAP_TYPE.get(state), state))
           && isImmutable(receiver);
+    }
+
+    /** True for {@code requireNonNull(list)} and {@code checkNotNull(list, "message")}. */
+    private boolean isNullCheckOfImmutable(MethodInvocationTree call) {
+      MethodSymbol method = getSymbol(call);
+      return switch (method.owner.getQualifiedName() + "." + method.name) {
+        case "java.util.Objects.requireNonNull",
+            "com.google.common.base.Preconditions.checkNotNull",
+            "com.google.common.base.Verify.verifyNotNull" ->
+            isImmutable(call.getArguments().get(0));
+        // Returns either argument.
+        case "java.util.Objects.requireNonNullElse",
+            "com.google.common.base.MoreObjects.firstNonNull" ->
+            call.getArguments().stream().allMatch(this::isImmutable);
+        default -> false;
+      };
     }
 
     private static boolean isUnconditionalFactory(String name) {

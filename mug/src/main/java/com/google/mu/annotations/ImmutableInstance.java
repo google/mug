@@ -92,8 +92,8 @@ import java.lang.annotation.Target;
  *
  * <pre>{@code
  * void send(@ImmutableInstance List<String> headers) {
- *   headers.add("Accept");     // error: add() looks like a mutator
- *   headers.clear();           // error: clear() looks like a mutator
+ *   headers.add("Accept");     // error
+ *   headers.clear();           // error
  *   headers.subList(0, 1);     // OK
  *   headers.get(0).isEmpty();  // OK
  * }

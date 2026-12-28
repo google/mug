@@ -2798,4 +2798,53 @@ public final class ImmutableInstanceCheckTest {
             """)
         .doTest();
   }
+
+  @Test
+  public void nullChecks_passTheCheckedValueThrough() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import static com.google.common.base.MoreObjects.firstNonNull;
+            import static com.google.common.base.Preconditions.checkNotNull;
+            import static com.google.common.base.Verify.verifyNotNull;
+            import static java.util.Objects.requireNonNull;
+            import static java.util.Objects.requireNonNullElse;
+            import static java.util.Objects.requireNonNullElseGet;
+
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.List;
+
+            class Test {
+              @ImmutableInstance private final List<String> names;
+
+              Test(@ImmutableInstance List<String> names, List<String> mutable) {
+                this.names = requireNonNull(names);
+                @ImmutableInstance List<String> withMessage = requireNonNull(names, "names");
+                @ImmutableInstance List<String> lazyMessage = requireNonNull(names, () -> "names");
+                @ImmutableInstance List<String> checked = checkNotNull(names, "%s", "names");
+                @ImmutableInstance List<String> verified = verifyNotNull(names);
+                @ImmutableInstance List<String> defaulted = requireNonNullElse(names, List.of());
+                @ImmutableInstance List<String> first = firstNonNull(names, List.of());
+                @ImmutableInstance List<String> nested = requireNonNull(checkNotNull(List.of("a")));
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance List<String> required = requireNonNull(mutable);
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance List<String> checkedMutable = checkNotNull(mutable, "mutable");
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance List<String> verifiedMutable = verifyNotNull(mutable);
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance List<String> mutableDefault = requireNonNullElse(names, mutable);
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance List<String> mutableValue = requireNonNullElse(mutable, names);
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance List<String> mutableSecond = firstNonNull(names, mutable);
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance List<String> mutableFirst = firstNonNull(mutable, names);
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance List<String> lazy = requireNonNullElseGet(names, () -> names);
+              }
+            }
+            """)
+        .doTest();
+  }
 }
