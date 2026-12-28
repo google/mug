@@ -682,6 +682,74 @@ public final class ImmutableInstanceCheckTest {
   }
 
   @Test
+  public void biStreamCollectors_immutableAndMutableResults() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.common.collect.ImmutableBiMap;
+            import com.google.common.collect.ImmutableMap;
+            import com.google.guava.labs.collect.GuavaCollectors;
+            import com.google.mu.annotations.ImmutableInstance;
+            import com.google.mu.util.stream.BiCollectors;
+            import com.google.mu.util.stream.BiStream;
+            import java.util.Comparator;
+            import java.util.HashMap;
+            import java.util.Map;
+            import java.util.stream.Collectors;
+
+            class Test {
+              void test(BiStream<String, Integer> stream) {
+                @ImmutableInstance Map<String, Integer> guavaRef =
+                    stream.collect(ImmutableMap::toImmutableMap);
+                @ImmutableInstance Map<String, Integer> guavaToMap =
+                    stream.collect(GuavaCollectors.toImmutableMap());
+                @ImmutableInstance Map<String, Integer> guavaMerged =
+                    stream.collect(GuavaCollectors.toImmutableMap(Integer::sum));
+                @ImmutableInstance Map<String, Integer> guavaBiMap =
+                    stream.collect(ImmutableBiMap::toImmutableBiMap);
+                @ImmutableInstance Object guavaMultimap =
+                    stream.collect(GuavaCollectors.toImmutableListMultimap());
+                @ImmutableInstance Object count = stream.collect(BiCollectors.counting());
+                @ImmutableInstance Object max =
+                    stream.collect(BiCollectors.maxByKey(Comparator.naturalOrder()));
+                @ImmutableInstance Map<Integer, String> invertedImmutable =
+                    stream.collect(BiCollectors.inverse(ImmutableMap::toImmutableMap));
+                @ImmutableInstance Map<String, Integer> mappedImmutable =
+                    stream.collect(
+                        BiCollectors.mapping(
+                            String::trim, v -> v + 1, ImmutableMap::toImmutableMap));
+                @ImmutableInstance Map<String, Integer> thenImmutable =
+                    stream.collect(
+                        BiCollectors.collectingAndThen(
+                            BiCollectors.toMap(() -> new HashMap<>()), ImmutableMap::copyOf));
+                @ImmutableInstance Map<String, Integer> twoArgImmutable =
+                    stream.collect(BiCollectors.toMap(() -> new HashMap<>()), ImmutableMap::copyOf);
+
+                @ImmutableInstance Object concurrent =
+                    // BUG: Diagnostic contains: must be immutable
+                    stream.collect(Collectors::toConcurrentMap);
+                @ImmutableInstance Object groupedStream =
+                    // BUG: Diagnostic contains: must be immutable
+                    stream.collect(BiCollectors.groupingBy((k, v) -> k.length()));
+                @ImmutableInstance Object partitioned =
+                    // BUG: Diagnostic contains: must be immutable
+                    stream.collect(BiCollectors.partitioningBy((k, v) -> v > 0));
+                @ImmutableInstance Object stats =
+                    // BUG: Diagnostic contains: must be immutable
+                    stream.collect(BiCollectors.summarizingInt((k, v) -> v));
+                @ImmutableInstance Map<Integer, String> invertedMap =
+                    // BUG: Diagnostic contains: must be immutable
+                    stream.collect(BiCollectors.inverse(BiCollectors.toMap()));
+                @ImmutableInstance Map<String, Integer> twoArgMapCopy =
+                    // BUG: Diagnostic contains: must be immutable
+                    stream.collect(BiCollectors.toMap(() -> new HashMap<>()), Map::copyOf);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void biOptional() {
     helper.addSourceLines(
             "Test.java",
