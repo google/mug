@@ -136,6 +136,10 @@ record PrefixPruneTree<V>(@SuppressWarnings("Immutable") List<V> survivors, Trie
     }
 
     private PrefixPruneTree<V> buildWithInheritance(Survivors<V> inherited) {
+      // `survivors` is this Builder's own mutable list. It can be treated as immutable because a
+      // Survivors only lives while the tree is being built, during which the Builder isn't
+      // modified. The built tree keeps the copies made by unwrap(), not this list.
+      @SuppressWarnings("ImmutableInstanceCheck")
       Survivors<V> effective = inherited.excluding(blocked).concat(survivors);
       if (children.isEmpty()) {
         return new PrefixPruneTree<>(effective.unwrap(), null);
@@ -228,7 +232,7 @@ record PrefixPruneTree<V>(@SuppressWarnings("Immutable") List<V> survivors, Trie
   }
 
   private static final class Survivors<V> {
-    private final List<Ordered<V>> ordered;
+    @ImmutableInstance private final List<Ordered<V>> ordered;
     // Unwrapped once per Survivors and shared by every node that inherits it.
     @LazyInit private volatile List<V> unwrapped;
 
@@ -236,7 +240,7 @@ record PrefixPruneTree<V>(@SuppressWarnings("Immutable") List<V> survivors, Trie
       return new Survivors<>(List.of());
     }
 
-    Survivors(List<Ordered<V>> ordered) {
+    Survivors(@ImmutableInstance List<Ordered<V>> ordered) {
       this.ordered = ordered;
     }
 
@@ -253,7 +257,7 @@ record PrefixPruneTree<V>(@SuppressWarnings("Immutable") List<V> survivors, Trie
       return result;
     }
 
-    Survivors<V> concat(List<Ordered<V>> that) {
+    Survivors<V> concat(@ImmutableInstance List<Ordered<V>> that) {
       if (that.isEmpty()) return this;
       if (this.isEmpty()) return new Survivors<>(that);
       return new Survivors<V>(
@@ -264,9 +268,7 @@ record PrefixPruneTree<V>(@SuppressWarnings("Immutable") List<V> survivors, Trie
 
     Survivors<V> excluding(Set<? super V> blocked) {
       if (blocked.isEmpty() || ordered.isEmpty()) return this;
-      @SuppressWarnings("ImmutableInstanceCheck") // not modified while building the tree
-      @ImmutableInstance List<Ordered<V>> unchanging = ordered;
-      return new Survivors<>(filter(unchanging, v -> !blocked.contains(v.value)));
+      return new Survivors<>(filter(ordered, v -> !blocked.contains(v.value)));
     }
 
     boolean isEmpty() {
