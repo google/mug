@@ -111,6 +111,9 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
       "com.google.mu.util.graph.ShortestPath",
       "com.google.mu.util.stream.Joiner");
 
+  private static final ImmutableSet<String> VIEW_METHODS =
+      ImmutableSet.of("keySet", "values", "entrySet", "subList");
+
   private static final CaseBreaker CASE_BREAKER = new CaseBreaker();
   private static final ImmutableSet<String> MUTATOR_WORDS = ImmutableSet.of(
       "set", "add", "put", "remove", "clear", "update", "retain", "replace", "compute", "merge",
@@ -476,7 +479,9 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
         return isImmutable(assignment.getExpression());
       }
       if (value instanceof MethodInvocationTree call) {
-        return isImmutableReturn(getSymbol(call), state) || isImmutableFactoryCall(call);
+        return isImmutableReturn(getSymbol(call), state)
+            || isImmutableFactoryCall(call)
+            || isViewOfImmutableCollection(call);
       }
       if (getSymbol(value) instanceof VarSymbol symbol) {
         if (isAnnotated(contractDeclaration(symbol), state)) {
@@ -660,6 +665,16 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
         return call.getArguments().size() == 1 && isImmutableCollector(call.getArguments().get(0));
       }
       return isUnconditionalFactory(name);
+    }
+
+    /** True for {@code map.keySet()} and {@code list.subList(0, 1)}, if map and list are. */
+    private boolean isViewOfImmutableCollection(MethodInvocationTree call) {
+      MethodSymbol method = getSymbol(call);
+      ExpressionTree receiver = ASTHelpers.getReceiver(call);
+      return receiver != null
+          && VIEW_METHODS.contains(method.name.toString())
+          && method.owner.packge().getQualifiedName().contentEquals("java.util")
+          && isImmutable(receiver);
     }
 
     private static boolean isUnconditionalFactory(String name) {

@@ -2297,4 +2297,36 @@ public final class ImmutableInstanceCheckTest {
             """)
         .doTest();
   }
+
+  @Test
+  public void viewsOfImmutableCollections() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.List;
+            import java.util.Map;
+
+            class Test {
+              void test(
+                  @ImmutableInstance Map<String, String> map, @ImmutableInstance List<String> list,
+                  Map<String, String> unknownMap, List<String> unknownList) {
+                @ImmutableInstance Object keys = map.keySet();
+                @ImmutableInstance Object values = map.values();
+                @ImmutableInstance Object entries = map.entrySet();
+                @ImmutableInstance Object sub = list.subList(0, 1);
+                @ImmutableInstance Object nested = list.subList(0, 2).subList(0, 1);
+                @ImmutableInstance Object ofKeys = Map.of("k", "v").keySet();
+                @ImmutableInstance Object copiedKeys = Map.copyOf(unknownMap).keySet();
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance Object mutableKeys = unknownMap.keySet();
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance Object mutableSub = unknownList.subList(0, 1);
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance Object iterator = list.iterator();
+              }
+            }
+            """)
+        .doTest();
+  }
 }

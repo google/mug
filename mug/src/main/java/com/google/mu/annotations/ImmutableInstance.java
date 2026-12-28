@@ -75,6 +75,9 @@ import java.lang.annotation.Target;
  * Wrapping a fresh collection with {@code collectingAndThen(toCollection(ArrayList::new),
  * Collections::unmodifiableList)} is accepted.
  *
+ * <p>A view of an immutable collection, namely {@code keySet()}, {@code values()}, {@code
+ * entrySet()} or {@code subList()}, is an immutable instance too.
+ *
  * <p>A {@code final} field or effectively final local variable needs no annotation if its
  * initializer is an immutable instance. For fields, this only applies within the same top-level
  * class, so annotate the constants that other classes use.
