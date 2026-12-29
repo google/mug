@@ -16,7 +16,9 @@ package com.google.mu.collect;
 
 import static com.google.common.truth.Truth.assertThat;
 import static com.google.mu.collect.MoreCollections.filter;
+import static java.util.stream.Collectors.collectingAndThen;
 import static java.util.stream.Collectors.toList;
+import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
 
 import java.util.Arrays;
@@ -148,28 +150,33 @@ public class MoreCollectionsFilterTest {
   }
 
   @Test public void filter_sizeSixtyThree_someMatch() {
-    @ImmutableInstance List<Integer> list = IntStream.range(0, 63).boxed().collect(toList());
+    @ImmutableInstance List<Integer> list =
+        IntStream.range(0, 63).boxed().collect(toUnmodifiableList());
     assertThat(filter(list, x -> x % 2 == 0))
         .containsExactlyElementsIn(range(0, 63).filter(i -> i % 2 == 0).boxed().collect(toList()))
         .inOrder();
   }
 
   @Test public void filter_sizeSixtyFour_someMatch() {
-    @ImmutableInstance List<Integer> list = IntStream.range(0, 64).boxed().collect(toList());
+    @ImmutableInstance List<Integer> list =
+        IntStream.range(0, 64).boxed().collect(toUnmodifiableList());
     assertThat(filter(list, x -> x % 2 == 0))
         .containsExactlyElementsIn(range(0, 64).filter(i -> i % 2 == 0).boxed().collect(toList()))
         .inOrder();
   }
 
   @Test public void filter_sizeSixtyFive_someMatch_exactElements() {
-    @ImmutableInstance List<Integer> list = IntStream.range(0, 65).boxed().collect(toList());
+    @ImmutableInstance List<Integer> list =
+        IntStream.range(0, 65).boxed().collect(toUnmodifiableList());
     assertThat(filter(list, x -> x % 2 == 0))
         .containsExactlyElementsIn(range(0, 65).filter(i -> i % 2 == 0).boxed().collect(toList()))
         .inOrder();
   }
 
   @Test public void filter_supportsNullElements() {
-    @ImmutableInstance List<String> list = Stream.of("foo", null, "bar").collect(toList());
+    @ImmutableInstance List<String> list =
+        Stream.of("foo", null, "bar")
+            .collect(collectingAndThen(toList(), Collections::unmodifiableList));
     assertThat(filter(list, x -> x == null || x.startsWith("f")))
         .containsExactly("foo", null)
         .inOrder();

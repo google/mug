@@ -19,12 +19,13 @@ import static com.google.mu.util.Substring.first;
 import static com.google.mu.util.Substring.firstOccurrence;
 import static com.google.mu.util.Substring.word;
 import static com.google.mu.util.stream.MoreStreams.indexesFrom;
+import static java.util.stream.Collectors.collectingAndThen;
 import static java.util.stream.Collectors.toList;
 
 import java.util.AbstractList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.google.errorprone.annotations.Immutable;
@@ -45,11 +46,12 @@ final class TemplatePlaceholdersContext {
   @ImmutableInstance private final Map<Integer, Integer> charIndexToTokenIndex;
 
   TemplatePlaceholdersContext(String template) {
-    this.allTokens = TOKENS.match(template).collect(toList());
+    this.allTokens =
+        TOKENS.match(template).collect(collectingAndThen(toList(), Collections::unmodifiableList));
     this.charIndexToTokenIndex =
         BiStream.zip(allTokens.stream(), indexesFrom(0))
             .mapKeys(Substring.Match::index)
-            .collect(Collectors::toMap);
+            .toMap();
   }
 
   boolean lookaround(

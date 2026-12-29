@@ -11,7 +11,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.Target;
 
 /**
- * Marks a value as shallowly immutable, so it can be retained without a defensive copy.
+ * Marks a value as shallow immutable, so it can be shared across threads without a defensive copy.
  *
  * <p>For example, a constructor can retain the list without copying it:
  *
@@ -29,9 +29,9 @@ import java.lang.annotation.Target;
  * new Request(List.copyOf(headers));                          // OK: a copy that nobody else has
  * new Request(stream.toList());                               // OK
  * new Request(stream.collect(toUnmodifiableList()));          // OK
- * new Request(stream.collect(toList()));                      // OK: not specified to be mutable
  *
  * new Request(new ArrayList<>(headers));                      // error: mutable
+ * new Request(stream.collect(toList()));                      // error: may be mutable
  * new Request(stream.collect(toCollection(ArrayList::new)));  // error: mutable
  * new Request(Arrays.asList("Accept"));                       // error: set() still works
  * new Request(Collections.unmodifiableList(headers));         // error: headers can still change
@@ -70,15 +70,15 @@ import java.lang.annotation.Target;
  * parameter such as {@code String... names}. Nor can it be applied to a primitive or to a {@code
  * void} method, where it would mean nothing.
  *
- * <p>{@code Collectors.toList()}, {@code toSet()} and {@code toMap()} don't specify whether their
- * results can be modified. The results are accepted, because callers may not assume that they can.
- * The checker allows local modifications such as {@code list.add(x)} after {@code List<T> list =
- * stream.collect(toList())}, but rejects them if {@code list} is annotated. For a guarantee of
- * mutability, use {@code toCollection(ArrayList::new)}.
- * A collector that is told which collection to create, such as {@code
- * toCollection(ArrayList::new)} or {@code toMap()} with a map supplier, is not accepted on its own.
- * Wrapping a fresh collection with {@code collectingAndThen(toCollection(ArrayList::new),
- * Collections::unmodifiableList)} is accepted.
+ * <p>{@code Collectors.toList()}, {@code toSet()}, {@code toMap()}, {@code groupingBy()} and
+ * {@code partitioningBy()} don't specify whether their results can be modified, so the results
+ * are not accepted. Use {@code Stream.toList()}, {@code toUnmodifiableList()}, {@code
+ * toUnmodifiableSet()} or {@code toUnmodifiableMap()} instead. Where those don't fit, for example
+ * because the {@code toUnmodifiable} collectors reject nulls, wrap the new collection: {@code
+ * Collections.unmodifiableList(stream.collect(toList()))} and {@code
+ * collectingAndThen(toList(), Collections::unmodifiableList)} are accepted, and so are the same
+ * wrappers around {@code toCollection(ArrayList::new)}. The result of any other collector, such as
+ * one you wrote yourself, isn't known to be new: copy it with {@code List.copyOf()}.
  *
  * <p>The checker assumes that a parameterless instance method on an immutable receiver returns an
  * immutable collection if its declared return type is exactly {@code Collection}, {@code List},

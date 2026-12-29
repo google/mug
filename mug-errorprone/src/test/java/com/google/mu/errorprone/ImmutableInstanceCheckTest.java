@@ -796,7 +796,7 @@ public final class ImmutableInstanceCheckTest {
   }
 
   @Test
-  public void collectorsWithUnspecifiedMutabilityAreAccepted() {
+  public void collectorsWithUnspecifiedMutabilityAreRejected() {
     helper.addSourceLines(
             "Test.java",
             """
@@ -808,12 +808,18 @@ public final class ImmutableInstanceCheckTest {
 
             class Test {
               void test(Stream<String> stream, BiStream<String, Integer> biStream) {
+                // BUG: Diagnostic contains: must be immutable
                 @ImmutableInstance Object list = stream.collect(Collectors.toList());
+                // BUG: Diagnostic contains: must be immutable
                 @ImmutableInstance Object set = stream.collect(Collectors.toSet());
+                // BUG: Diagnostic contains: must be immutable
                 @ImmutableInstance Object map = stream.collect(Collectors.toMap(s -> s, s -> s));
                 @ImmutableInstance Object merged =
+                    // BUG: Diagnostic contains: must be immutable
                     stream.collect(Collectors.toMap(s -> s, s -> s, (a, b) -> b));
+                // BUG: Diagnostic contains: must be immutable
                 @ImmutableInstance Object byReference = biStream.collect(Collectors::toMap);
+                // BiCollectors.toMap() is specified to return an unmodifiable map.
                 @ImmutableInstance Object biMerged = biStream.collect(BiCollectors.toMap((a, b) -> b));
               }
             }
@@ -1237,7 +1243,9 @@ public final class ImmutableInstanceCheckTest {
                 @ImmutableInstance Object singletonMap = Collections.singletonMap("k", "v");
                 @ImmutableInstance Object emptySet = Collections.emptySet();
                 @ImmutableInstance Object emptyMap = Collections.emptyMap();
+                // BUG: Diagnostic contains: must be immutable
                 @ImmutableInstance Object groups = stream.collect(Collectors.groupingBy(String::length));
+                // BUG: Diagnostic contains: must be immutable
                 @ImmutableInstance Object parts = stream.collect(Collectors.partitioningBy(String::isEmpty));
                 @ImmutableInstance Object supplied =
                     // BUG: Diagnostic contains: must be immutable
@@ -1276,7 +1284,29 @@ public final class ImmutableInstanceCheckTest {
                 @ImmutableInstance Object empty = Collections.unmodifiableSet(new HashSet<>());
                 @ImmutableInstance Object wrapped = Collections.unmodifiableList(immutable);
                 @ImmutableInstance Object collected =
+                    Collections.unmodifiableList(stream.collect(Collectors.toUnmodifiableList()));
+                @ImmutableInstance Object collectedFresh =
                     Collections.unmodifiableList(stream.collect(Collectors.toList()));
+                @ImmutableInstance Object collectedFreshMap =
+                    Collections.unmodifiableMap(stream.collect(Collectors.toMap(s -> s, s -> s)));
+                @ImmutableInstance Object mapped =
+                    Collections.unmodifiableList(
+                        stream.collect(Collectors.mapping(String::trim, Collectors.toList())));
+                @ImmutableInstance Object filtered =
+                    stream.collect(
+                        Collectors.collectingAndThen(
+                            Collectors.filtering(
+                                s -> !s.isEmpty(),
+                                Collectors.flatMapping(Stream::of, Collectors.toSet())),
+                            Collections::unmodifiableSet));
+                @ImmutableInstance Object mappedShared =
+                    // BUG: Diagnostic contains: must be immutable
+                    Collections.unmodifiableList(
+                        stream.collect(
+                            Collectors.mapping(String::trim, Collectors.toCollection(() -> list))));
+                @ImmutableInstance Object collectedShared =
+                    // BUG: Diagnostic contains: must be immutable
+                    Collections.unmodifiableList(stream.collect(Collectors.toCollection(() -> list)));
                 // BUG: Diagnostic contains: must be immutable
                 @ImmutableInstance Object view = Collections.unmodifiableList(list);
                 // BUG: Diagnostic contains: must be immutable
@@ -2430,6 +2460,73 @@ public final class ImmutableInstanceCheckTest {
   }
 
   @Test
+  public void unmodifiableWrappers_ofFreshCollectionsFromMugCombinators() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import com.google.mu.util.Both;
+            import com.google.mu.util.stream.BiCollectors;
+            import com.google.mu.util.stream.BiStream;
+            import com.google.mu.util.stream.MoreCollectors;
+            import java.util.Collections;
+            import java.util.Comparator;
+            import java.util.List;
+            import java.util.Map;
+            import java.util.stream.Collectors;
+            import java.util.stream.Stream;
+
+            class Test {
+              void test(
+                  Stream<String> strings, Stream<Map<String, Integer>> maps,
+                  BiStream<String, Integer> pairs, List<String> shared) {
+                @ImmutableInstance List<String> smallest =
+                    Collections.unmodifiableList(
+                        strings.collect(
+                            MoreCollectors.allMin(Comparator.naturalOrder(), Collectors.toList())));
+                @ImmutableInstance List<String> largest =
+                    Collections.unmodifiableList(
+                        strings.collect(
+                            MoreCollectors.allMax(Comparator.naturalOrder(), Collectors.toList())));
+                @ImmutableInstance Map<String, Integer> mapped =
+                    Collections.unmodifiableMap(
+                        strings.collect(
+                            MoreCollectors.mapping(s -> Both.of(s, 1), Collectors::toMap)));
+                @ImmutableInstance Map<String, Integer> flatMapped =
+                    Collections.unmodifiableMap(
+                        strings.collect(
+                            MoreCollectors.flatMapping(s -> BiStream.of(s, 1), Collectors::toMap)));
+                @ImmutableInstance Map<String, Integer> flattened =
+                    Collections.unmodifiableMap(
+                        maps.collect(MoreCollectors.flatteningMaps(Collectors::toMap)));
+                @ImmutableInstance List<String> keys =
+                    Collections.unmodifiableList(
+                        pairs.collect(BiCollectors.mapping((k, v) -> k, Collectors.toList())));
+                @ImmutableInstance List<String> flatKeys =
+                    Collections.unmodifiableList(
+                        pairs.collect(
+                            BiCollectors.flatMapping((k, v) -> Stream.of(k), Collectors.toList())));
+                @ImmutableInstance Map<Integer, String> inverted =
+                    Collections.unmodifiableMap(
+                        pairs.collect(BiCollectors.inverse(Collectors::toMap)));
+                @ImmutableInstance List<String> sharedKeys =
+                    // BUG: Diagnostic contains: must be immutable
+                    Collections.unmodifiableList(
+                        pairs.collect(
+                            BiCollectors.mapping(
+                                (k, v) -> k, Collectors.toCollection(() -> shared))));
+                @ImmutableInstance List<String> finished =
+                    // BUG: Diagnostic contains: must be immutable
+                    Collections.unmodifiableList(
+                        strings.collect(
+                            MoreCollectors.mapping(s -> s, Collectors.toList(), list -> shared)));
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void unmodifiableWrappers_weakHashMapCanLoseEntries() {
     helper.addSourceLines(
             "Test.java",
@@ -3368,6 +3465,9 @@ public final class ImmutableInstanceCheckTest {
             class Test {
               void test(Stream<String> strings) {
                 @ImmutableInstance Object mapped =
+                    strings.collect(Collectors.mapping(s -> s, Collectors.toUnmodifiableList()));
+                @ImmutableInstance Object unspecifiedMapped =
+                    // BUG: Diagnostic contains: must be immutable
                     strings.collect(Collectors.mapping(s -> s, Collectors.toList()));
                 @ImmutableInstance Object mutableMapped =
                     // BUG: Diagnostic contains: must be immutable
@@ -3375,14 +3475,16 @@ public final class ImmutableInstanceCheckTest {
                         Collectors.mapping(s -> s, Collectors.toCollection(ArrayList::new)));
 
                 @ImmutableInstance Object filtered =
-                    strings.collect(Collectors.filtering(s -> true, Collectors.toList()));
+                    strings.collect(
+                        Collectors.filtering(s -> true, Collectors.toUnmodifiableList()));
                 @ImmutableInstance Object mutableFiltered =
                     // BUG: Diagnostic contains: must be immutable
                     strings.collect(
                         Collectors.filtering(s -> true, Collectors.toCollection(ArrayList::new)));
 
                 @ImmutableInstance Object flatMapped =
-                    strings.collect(Collectors.flatMapping(s -> Stream.of(s), Collectors.toList()));
+                    strings.collect(
+                        Collectors.flatMapping(s -> Stream.of(s), Collectors.toUnmodifiableList()));
                 @ImmutableInstance Object mutableFlatMapped =
                     // BUG: Diagnostic contains: must be immutable
                     strings.collect(
@@ -3440,7 +3542,8 @@ public final class ImmutableInstanceCheckTest {
 
                 @ImmutableInstance Object smallest =
                     strings.collect(
-                        MoreCollectors.allMin(Comparator.naturalOrder(), Collectors.toList()));
+                        MoreCollectors.allMin(
+                            Comparator.naturalOrder(), Collectors.toUnmodifiableList()));
                 @ImmutableInstance Object mutableSmallest =
                     // BUG: Diagnostic contains: must be immutable
                     strings.collect(
@@ -3449,7 +3552,8 @@ public final class ImmutableInstanceCheckTest {
 
                 @ImmutableInstance Object largest =
                     strings.collect(
-                        MoreCollectors.allMax(Comparator.naturalOrder(), Collectors.toList()));
+                        MoreCollectors.allMax(
+                            Comparator.naturalOrder(), Collectors.toUnmodifiableList()));
                 @ImmutableInstance Object mutableLargest =
                     // BUG: Diagnostic contains: must be immutable
                     strings.collect(
@@ -3479,7 +3583,8 @@ public final class ImmutableInstanceCheckTest {
               void test(BiStream<String, Integer> pairs) {
                 // mapping(BiFunction, Collector)
                 @ImmutableInstance Object keys =
-                    pairs.collect(BiCollectors.mapping((k, v) -> k, Collectors.toList()));
+                    pairs.collect(
+                        BiCollectors.mapping((k, v) -> k, Collectors.toUnmodifiableList()));
                 @ImmutableInstance Object mutableKeys =
                     // BUG: Diagnostic contains: must be immutable
                     pairs.collect(
@@ -3518,7 +3623,8 @@ public final class ImmutableInstanceCheckTest {
                 // flatMapping(BiFunction returning Stream, Collector)
                 @ImmutableInstance Object flatKeys =
                     pairs.collect(
-                        BiCollectors.flatMapping((k, v) -> Stream.of(k), Collectors.toList()));
+                        BiCollectors.flatMapping(
+                            (k, v) -> Stream.of(k), Collectors.toUnmodifiableList()));
                 @ImmutableInstance Object mutableFlatKeys =
                     // BUG: Diagnostic contains: must be immutable
                     pairs.collect(
@@ -4057,6 +4163,42 @@ public final class ImmutableInstanceCheckTest {
   }
 
   @Test
+  public void recordPatterns_collectionComponentsOfImmutableRecordTypes() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.errorprone.annotations.Immutable;
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.List;
+
+            class Test {
+              @Immutable record Row(List<String> names, Object other) {}
+              record Outer(Row row) {}
+              void test(Object o, Outer outer) {
+                @ImmutableInstance List<String> fromCall = ((Row) o).names();
+                if (o instanceof Row(var names, var other)) {
+                  @ImmutableInstance List<String> fromPattern = names;
+                  // BUG: Diagnostic contains: must be immutable
+                  @ImmutableInstance Object notCollection = other;
+                }
+                if (outer instanceof Outer(Row(var names, var other))) {
+                  @ImmutableInstance List<String> fromNested = names;
+                  // BUG: Diagnostic contains: must be immutable
+                  @ImmutableInstance Object nestedNotCollection = other;
+                }
+                switch (o) {
+                  case Row(var names, var other) -> {
+                    @ImmutableInstance List<String> fromSwitch = names;
+                  }
+                  default -> {}
+                }
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void mutators_onViewsOfImmutableInstances() {
     helper.addSourceLines(
             "Test.java",
@@ -4217,11 +4359,11 @@ public final class ImmutableInstanceCheckTest {
                 @ImmutableInstance Object keys =
                     strings.collect(
                         Collectors.collectingAndThen(
-                            Collectors.toMap(s -> s, s -> s), Map::keySet));
+                            Collectors.toUnmodifiableMap(s -> s, s -> s), Map::keySet));
                 @ImmutableInstance Object checked =
                     strings.collect(
                         Collectors.collectingAndThen(
-                            Collectors.toList(), Objects::requireNonNull));
+                            Collectors.toUnmodifiableList(), Objects::requireNonNull));
                 @ImmutableInstance Object singleton =
                     strings.collect(
                         Collectors.collectingAndThen(
@@ -4242,6 +4384,16 @@ public final class ImmutableInstanceCheckTest {
                         Collectors.collectingAndThen(
                             Collectors.toMap(s -> s, s -> s, (a, b) -> a, HashMap::new),
                             Map::keySet));
+                @ImmutableInstance Object unspecifiedKeys =
+                    // BUG: Diagnostic contains: must be immutable
+                    strings.collect(
+                        Collectors.collectingAndThen(
+                            Collectors.toMap(s -> s, s -> s), Map::keySet));
+                @ImmutableInstance Object unspecifiedChecked =
+                    // BUG: Diagnostic contains: must be immutable
+                    strings.collect(
+                        Collectors.collectingAndThen(
+                            Collectors.toList(), Objects::requireNonNull));
                 @ImmutableInstance Object viewOfNewList =
                     // BUG: Diagnostic contains: must be immutable
                     strings.collect(
@@ -4279,7 +4431,8 @@ public final class ImmutableInstanceCheckTest {
                 Runnable clearNames = source.names()::clear;
                 // BUG: Diagnostic contains: must be immutable
                 @ImmutableInstance List<String> rejected = source.names();
-                @ImmutableInstance List<String> names = Stream.of("a").collect(Collectors.toList());
+                @ImmutableInstance List<String> names =
+                    Stream.of("a").collect(Collectors.toUnmodifiableList());
                 // BUG: Diagnostic contains: clear() looks like a mutator
                 names.clear();
                 Stream.of("a").collect(Collectors.toList()).add("b");
@@ -4296,13 +4449,14 @@ public final class ImmutableInstanceCheckTest {
                     .clear();
                 // BUG: Diagnostic contains: must be immutable
                 @ImmutableInstance List<String> rejectedAlias = collected;
-                @ImmutableInstance List<String> retained = Stream.of("a").collect(Collectors.toList());
+                @ImmutableInstance List<String> retained =
+                    Stream.of("a").collect(Collectors.toUnmodifiableList());
                 // BUG: Diagnostic contains: clear() looks like a mutator
                 Runnable clearRetained = retained::clear;
                 // BUG: Diagnostic contains: clear() looks like a mutator
                 retained.subList(0, 1).clear();
                 // BUG: Diagnostic contains: clear() looks like a mutator
-                (retained = Stream.of("b").collect(Collectors.toList())).clear();
+                (retained = Stream.of("b").collect(Collectors.toUnmodifiableList())).clear();
                 Stream.of("a").collect(Collectors.toUnmodifiableList()).clear();
                 Stream.of("a").toList().clear();
               }
