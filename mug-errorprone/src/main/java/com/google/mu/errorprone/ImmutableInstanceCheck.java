@@ -450,8 +450,8 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
       if (value instanceof AssignmentTree assignment) {
         return isDeclaredImmutable(assignment.getVariable());
       }
-      if (hasBranches(value)) {
-        return branches(value).anyMatch(this::isDeclaredImmutable);
+      if (hasAlternatives(value)) {
+        return alternatives(value).anyMatch(this::isDeclaredImmutable);
       }
       if (value instanceof MethodInvocationTree call) {
         return isImmutableReturn(getSymbol(call), state);
@@ -499,11 +499,11 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
       if (value instanceof AssignmentTree assignment) {
         return isImmutable(assignment.getExpression());
       }
-      if (value instanceof MethodInvocationTree call) {
-        return isImmutableReturn(getSymbol(call), state)
-            || isImmutableFactoryCall(call)
-            || isViewOfImmutableCollection(call)
-            || isNullCheckOfImmutable(call);
+      if (value instanceof MethodInvocationTree call
+          && (isImmutableReturn(getSymbol(call), state)
+              || isImmutableFactoryCall(call)
+              || isViewOfImmutableCollection(call))) {
+        return true;
       }
       if (getSymbol(value) instanceof VarSymbol symbol) {
         if (isAnnotated(contractDeclaration(symbol), state)) {
@@ -522,7 +522,7 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
           }
         }
       }
-      return hasBranches(value) && branches(value).allMatch(this::isImmutable);
+      return hasAlternatives(value) && alternatives(value).allMatch(this::isImmutable);
     }
 
     /**
@@ -614,17 +614,22 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
       return symbol;
     }
 
-    private static boolean hasBranches(ExpressionTree value) {
-      return value instanceof ConditionalExpressionTree || value instanceof SwitchExpressionTree;
+    private static boolean hasAlternatives(ExpressionTree value) {
+      return value instanceof ConditionalExpressionTree
+          || value instanceof SwitchExpressionTree
+          || !nullCheckedValues(value).isEmpty();
     }
 
-    /** For {@code a ? b : c}, returns b and c. For a switch expression, what it can yield. */
-    private static Stream<ExpressionTree> branches(ExpressionTree value) {
+    /**
+     * Returns the expressions that {@code value} evaluates to one of: b and c for {@code a ? b :
+     * c}; what a switch expression can yield; a for {@code requireNonNull(a)}.
+     */
+    private static Stream<? extends ExpressionTree> alternatives(ExpressionTree value) {
       if (value instanceof ConditionalExpressionTree conditional) {
         return Stream.of(conditional.getTrueExpression(), conditional.getFalseExpression());
       }
       if (!(value instanceof SwitchExpressionTree selection)) {
-        return Stream.empty();
+        return nullCheckedValues(value).stream();
       }
       // A nested switch expression owns its yields.
       Walker<Tree> walker =
@@ -638,6 +643,26 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
                       : walker.preOrderFrom(branch)
                           .filter(YieldTree.class::isInstance)
                           .map(node -> ((YieldTree) node).getValue()));
+    }
+
+    /**
+     * For {@code requireNonNull(a, "message")}, returns a; for {@code firstNonNull(a, b)}, a and b.
+     */
+    private static List<? extends ExpressionTree> nullCheckedValues(ExpressionTree value) {
+      if (!(value instanceof MethodInvocationTree call)) {
+        return List.of();
+      }
+      MethodSymbol method = getSymbol(call);
+      return switch (method.owner.getQualifiedName() + "." + method.name) {
+        case "java.util.Objects.requireNonNull",
+            "com.google.common.base.Preconditions.checkNotNull",
+            "com.google.common.base.Verify.verifyNotNull" ->
+            call.getArguments().subList(0, 1);
+        case "java.util.Objects.requireNonNullElse",
+            "com.google.common.base.MoreObjects.firstNonNull" ->
+            call.getArguments();
+        default -> List.of();
+      };
     }
 
     /** For {@code a ? b : c}, returns a, b and c. */
@@ -739,22 +764,6 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
           && (ASTHelpers.isSubtype(method.owner.type, COLLECTION_TYPE.get(state), state)
               || ASTHelpers.isSubtype(method.owner.type, MAP_TYPE.get(state), state))
           && isImmutable(receiver);
-    }
-
-    /** True for {@code requireNonNull(list)} and {@code checkNotNull(list, "message")}. */
-    private boolean isNullCheckOfImmutable(MethodInvocationTree call) {
-      MethodSymbol method = getSymbol(call);
-      return switch (method.owner.getQualifiedName() + "." + method.name) {
-        case "java.util.Objects.requireNonNull",
-            "com.google.common.base.Preconditions.checkNotNull",
-            "com.google.common.base.Verify.verifyNotNull" ->
-            isImmutable(call.getArguments().get(0));
-        // Returns either argument.
-        case "java.util.Objects.requireNonNullElse",
-            "com.google.common.base.MoreObjects.firstNonNull" ->
-            call.getArguments().stream().allMatch(this::isImmutable);
-        default -> false;
-      };
     }
 
     private static boolean isUnconditionalFactory(String name) {

@@ -2847,4 +2847,44 @@ public final class ImmutableInstanceCheckTest {
             """)
         .doTest();
   }
+
+  @Test
+  public void nullChecks_mutatorsOnTheCheckedValueAreRejected() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import static com.google.common.base.MoreObjects.firstNonNull;
+            import static com.google.common.base.Preconditions.checkNotNull;
+            import static java.util.Objects.requireNonNull;
+
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.List;
+            import java.util.function.Consumer;
+
+            class Test {
+              void test(@ImmutableInstance List<String> names, List<String> mutable) {
+                // BUG: Diagnostic contains: add() looks like a mutator
+                requireNonNull(names).add("a");
+                // BUG: Diagnostic contains: clear() looks like a mutator
+                checkNotNull(names, "names").clear();
+                // BUG: Diagnostic contains: add() looks like a mutator
+                Consumer<String> adder = requireNonNull(names)::add;
+                if (requireNonNull(names) instanceof List<?> list) {
+                  // BUG: Diagnostic contains: clear() looks like a mutator
+                  list.clear();
+                }
+                // BUG: Diagnostic contains: clear() looks like a mutator
+                firstNonNull(mutable, names).clear();
+                requireNonNull(names).size();
+                requireNonNull(mutable).add("a");
+                firstNonNull(mutable, mutable).clear();
+                Consumer<String> mutableAdder = requireNonNull(mutable)::add;
+                if (requireNonNull(mutable) instanceof List<?> list) {
+                  list.clear();
+                }
+              }
+            }
+            """)
+        .doTest();
+  }
 }
