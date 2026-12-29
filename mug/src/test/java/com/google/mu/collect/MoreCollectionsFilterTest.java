@@ -31,6 +31,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
 
+import com.google.mu.annotations.ImmutableInstance;
+
 @RunWith(JUnit4.class)
 public class MoreCollectionsFilterTest {
 
@@ -75,28 +77,28 @@ public class MoreCollectionsFilterTest {
   }
 
   @Test public void filter_emptyList_returnsSameInstance() {
-    List<Integer> list = List.of();
+    @ImmutableInstance List<Integer> list = List.of();
     assertThat(filter(list, x -> true)).isSameInstanceAs(list);
   }
 
   @Test public void filter_sizeOne_allMatch_returnsSameInstance() {
-    List<Integer> list = List.of(1);
+    @ImmutableInstance List<Integer> list = List.of(1);
     assertThat(filter(list, x -> true)).isSameInstanceAs(list);
   }
 
   @Test public void filter_sizeTwo_allMatch_returnsSameInstance() {
-    List<Integer> list = List.of(1, 2);
+    @ImmutableInstance List<Integer> list = List.of(1, 2);
     assertThat(filter(list, x -> true)).isSameInstanceAs(list);
   }
 
   @Test public void filter_sizeThree_allMatch_returnsSameInstance() {
-    List<Integer> list = List.of(1, 2, 3);
+    @ImmutableInstance List<Integer> list = List.of(1, 2, 3);
     assertThat(filter(list, x -> true)).isSameInstanceAs(list);
   }
 
   @Test public void filter_sizeThree_predicateEvaluatedExactlyOnce() {
     AtomicInteger count = new AtomicInteger();
-    List<Integer> list = List.of(1, 2, 3);
+    @ImmutableInstance List<Integer> list = List.of(1, 2, 3);
     // 2 elements match, so size 3 and matchCount 2 (the fallback/non-early-return case for size 3)
     filter(list, x -> {
       count.incrementAndGet();
@@ -112,14 +114,14 @@ public class MoreCollectionsFilterTest {
   @Test public void filter_sizeSixtyFour_allMatch_returnsSameInstance() {
     Integer[] array = new Integer[64];
     Arrays.fill(array, 1);
-    List<Integer> list = List.copyOf(Arrays.asList(array));
+    @ImmutableInstance List<Integer> list = List.copyOf(Arrays.asList(array));
     assertThat(filter(list, x -> true)).isSameInstanceAs(list);
   }
 
   @Test public void filter_sizeSixtyFour_predicateEvaluatedExactlyOnce() {
     Integer[] array = new Integer[64];
     Arrays.fill(array, 1);
-    List<Integer> list = List.copyOf(Arrays.asList(array));
+    @ImmutableInstance List<Integer> list = List.copyOf(Arrays.asList(array));
     AtomicInteger count = new AtomicInteger();
     List<Integer> filtered = filter(list, x -> {
       count.incrementAndGet();
@@ -132,7 +134,7 @@ public class MoreCollectionsFilterTest {
   @Test public void filter_sizeSixtyFive_allMatch_returnsSameInstance() {
     Integer[] array = new Integer[65];
     Arrays.fill(array, 1);
-    List<Integer> list = List.copyOf(Arrays.asList(array));
+    @ImmutableInstance List<Integer> list = List.copyOf(Arrays.asList(array));
     assertThat(filter(list, x -> true)).isSameInstanceAs(list);
   }
 
@@ -140,41 +142,42 @@ public class MoreCollectionsFilterTest {
     Integer[] array = new Integer[65];
     Arrays.fill(array, 1);
     array[0] = -1;
-    List<Integer> list = List.copyOf(Arrays.asList(array));
+    @ImmutableInstance List<Integer> list = List.copyOf(Arrays.asList(array));
     List<Integer> filtered = filter(list, x -> x > 0);
     assertThat(filtered).hasSize(64);
   }
 
   @Test public void filter_sizeSixtyThree_someMatch() {
-    List<Integer> list = IntStream.range(0, 63).boxed().collect(toList());
+    @ImmutableInstance List<Integer> list = IntStream.range(0, 63).boxed().collect(toList());
     assertThat(filter(list, x -> x % 2 == 0))
         .containsExactlyElementsIn(range(0, 63).filter(i -> i % 2 == 0).boxed().collect(toList()))
         .inOrder();
   }
 
   @Test public void filter_sizeSixtyFour_someMatch() {
-    List<Integer> list = IntStream.range(0, 64).boxed().collect(toList());
+    @ImmutableInstance List<Integer> list = IntStream.range(0, 64).boxed().collect(toList());
     assertThat(filter(list, x -> x % 2 == 0))
         .containsExactlyElementsIn(range(0, 64).filter(i -> i % 2 == 0).boxed().collect(toList()))
         .inOrder();
   }
 
   @Test public void filter_sizeSixtyFive_someMatch_exactElements() {
-    List<Integer> list = IntStream.range(0, 65).boxed().collect(toList());
+    @ImmutableInstance List<Integer> list = IntStream.range(0, 65).boxed().collect(toList());
     assertThat(filter(list, x -> x % 2 == 0))
         .containsExactlyElementsIn(range(0, 65).filter(i -> i % 2 == 0).boxed().collect(toList()))
         .inOrder();
   }
 
   @Test public void filter_supportsNullElements() {
-    List<String> list = Stream.of("foo", null, "bar").collect(toList());
+    @ImmutableInstance List<String> list = Stream.of("foo", null, "bar").collect(toList());
     assertThat(filter(list, x -> x == null || x.startsWith("f")))
         .containsExactly("foo", null)
         .inOrder();
   }
 
   @Test public void filter_nonRandomAccessList() {
-    List<Integer> list = Collections.unmodifiableList(new LinkedList<>(List.of(1, -2, 3, -4, 5)));
+    @ImmutableInstance List<Integer> list =
+        Collections.unmodifiableList(new LinkedList<>(List.of(1, -2, 3, -4, 5)));
     assertThat(filter(list, x -> x > 0)).containsExactly(1, 3, 5).inOrder();
   }
 }

@@ -11,8 +11,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.Target;
 
 /**
- * Marks a value as an immutable instance: this particular object is immutable, even if its declared
- * type, such as {@code List}, also has mutable implementations.
+ * Marks a value as shallowly immutable, so it can be retained without a defensive copy.
  *
  * <p>For example, a constructor can retain the list without copying it:
  *
@@ -51,7 +50,7 @@ import java.lang.annotation.Target;
  *       ArrayList<>()} doesn't, though both are {@code List}s.
  *   <li><b>The instance, not the objects it refers to.</b> The size, order and element references
  *       of an immutable list cannot change, but the elements may be mutable: {@code List.of(new
- *       StringBuilder())} qualifies. So does any record, whatever its components are. A method
+ *       StringBuilder())} qualifies. A record qualifies only if it is {@code @Immutable}. A method
  *       reference qualifies when it captures no state (such as {@code String::length}) or is bound
  *       to an immutable receiver (such as {@code immutableList::size}); a lambda does not unless
  *       its functional interface is {@code @Immutable}.
@@ -73,22 +72,33 @@ import java.lang.annotation.Target;
  *
  * <p>{@code Collectors.toList()}, {@code toSet()} and {@code toMap()} don't specify whether their
  * results can be modified. The results are accepted, because callers may not assume that they can.
+ * The checker allows local modifications such as {@code list.add(x)} after {@code List<T> list =
+ * stream.collect(toList())}, but rejects them if {@code list} is annotated. For a guarantee of
+ * mutability, use {@code toCollection(ArrayList::new)}.
  * A collector that is told which collection to create, such as {@code
  * toCollection(ArrayList::new)} or {@code toMap()} with a map supplier, is not accepted on its own.
  * Wrapping a fresh collection with {@code collectingAndThen(toCollection(ArrayList::new),
  * Collections::unmodifiableList)} is accepted.
  *
- * <p>A view of an immutable collection or map, such as {@code keySet()}, {@code values()},
- * {@code entrySet()}, {@code subList()}, {@code reversed()}, and the sorted, navigable, and
- * sequenced sub-views, is an immutable instance too.
+ * <p>The checker assumes that a parameterless instance method on an immutable receiver returns an
+ * immutable collection if its declared return type is exactly {@code Collection}, {@code List},
+ * {@code Set}, {@code Map}, one of their JDK sequenced, sorted or navigable interfaces, or
+ * protobuf's {@code ProtocolStringList}. For example, {@code map.keySet()} and {@code
+ * message.getValuesList()} qualify. A return type of {@code T}, {@code ArrayList}, {@code Queue},
+ * {@code Deque} or {@code ConcurrentMap} does not. The checker does not verify that the method
+ * keeps mutable aliases from escaping.
  *
- * <p>A {@code final} field or effectively final local variable needs no annotation if its
- * initializer is an immutable instance. For fields, this only applies within the same top-level
- * class, so annotate the constants that other classes use.
+ * <p>Sub-views of immutable JDK collections and maps, such as {@code list.subList(0, 1)} and
+ * {@code map.headMap(key)}, also qualify.
+ *
+ * <p>For local variables and fields, including {@code static final} constants, the checker uses
+ * the type or the {@code @ImmutableInstance} annotation, not the initializer. For example,
+ * {@code final List<String> names = List.of("a")} needs the annotation to be passed to an
+ * annotated parameter. A variable of type {@code ImmutableList<String>} does not.
  *
  * <h2>Calls that would modify the instance</h2>
  *
- * <p>At compile-time, calls to mutator methods on an immutable instance will be flagged:
+ * <p>The checker flags calls to mutator methods on values declared {@code @ImmutableInstance}:
  *
  * <pre>{@code
  * void send(@ImmutableInstance List<String> headers) {
@@ -99,9 +109,10 @@ import java.lang.annotation.Target;
  * }
  * }</pre>
  *
- * <p>Only direct calls on an annotated variable, the result of an annotated method, or a lambda
- * parameter or pattern binding that inherits the contract are reported. Indirect modifications
- * such as {@code headers.iterator().remove()} and {@code Collections.sort(headers)} aren't.
+ * <p>This includes method references such as {@code headers::clear} and views such as {@code
+ * headers.subList(0, 1)}. The checker does not track mutations through unannotated aliases or
+ * indirect modifications such as {@code headers.iterator().remove()} and {@code
+ * Collections.sort(headers)}.
  *
  * <h2>Compared to Error Prone's {@code @Immutable}</h2>
  *
@@ -117,8 +128,8 @@ import java.lang.annotation.Target;
  *
  * <h2>Limitations</h2>
  *
- * <p>{@code @ImmutableInstance} does not guarantee deep immutability, thread safety or
- * non-nullness. There is no runtime check.
+ * <p>{@code @ImmutableInstance} does not guarantee deep immutability, safe publication, thread
+ * safety or non-nullness. There is no runtime check.
  *
  * @since 11.5
  */

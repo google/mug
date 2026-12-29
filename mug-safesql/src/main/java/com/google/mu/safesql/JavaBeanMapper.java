@@ -62,7 +62,7 @@ final class JavaBeanMapper<T> extends ResultMapper<T> {
           })
           .mapValues(Populator::of)
           .toMap();
-      Map<String, Populator> populators = biStream(stream(beanClass.getFields()))
+      @ImmutableInstance Map<String, Populator> populators = biStream(stream(beanClass.getFields()))
           .skipValuesIf(field -> Modifier.isStatic(field.getModifiers()))
           .skipValuesIf(field -> Modifier.isFinal(field.getModifiers()))
           .mapKeys(field -> {

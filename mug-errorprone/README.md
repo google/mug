@@ -48,9 +48,9 @@ send(Collections.unmodifiableList(names));             // ERROR: `names` can sti
 send(names);                                           // ERROR, unless `names` is @ImmutableInstance
 ```
 
-* A value is accepted if its static type is immutable (`@Immutable` types, records, enums,
-  protobuf messages, well-known JDK and Guava immutable types), if it comes from a known
-  immutable factory or collector, or if it comes from another `@ImmutableInstance` declaration.
+* A value is accepted if its static type is immutable (`@Immutable` types, enums, protobuf
+  messages, well-known JDK and Guava immutable types), if it comes from a known immutable
+  factory or collector, or if it comes from another `@ImmutableInstance` declaration.
 * Calling a mutator-named method (`add()`, `put()`, `remove()`, `clear()`, `set()`, `sort()`
   etc.) on an `@ImmutableInstance` value is an error.
 * Arrays (including varargs parameters), primitives and `void` methods cannot be annotated.
