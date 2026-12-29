@@ -329,7 +329,7 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
   /** True for {@code list.add(x)} and {@code list::add}, if {@code list} is annotated. */
   private static boolean modifiesImmutableInstance(
       ExpressionTree receiver, MethodSymbol method, VisitorState state) {
-    if (receiver == null || method.isStatic() || method.isConstructor()) {
+    if (receiver == null || method.isStatic()) {
       return false;
     }
     Type type = getType(receiver);
@@ -363,10 +363,8 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
   }
 
   private static boolean inheritsImmutableReturn(MethodSymbol method, VisitorState state) {
-    return !method.isStatic()
-        && !method.isConstructor()
-        && ASTHelpers.findSuperMethods(method, state.getTypes()).stream()
-            .anyMatch(parent -> isAnnotated(parent, state));
+    return ASTHelpers.findSuperMethods(method, state.getTypes()).stream()
+        .anyMatch(parent -> isAnnotated(parent, state));
   }
 
   /**
@@ -578,7 +576,6 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
         }
       }
       return parent instanceof EnhancedForLoopTree loop
-          && loop.getVariable() == declaration
           && hasImmutableElementType(loop.getExpression());
     }
 
@@ -714,11 +711,10 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
 
     /**
      * For {@code list} in {@code o instanceof List<?> list} or {@code case List<?> list} of {@code
-     * switch (o)}, returns {@code o}. Returns null for a binding nested in a record pattern.
+     * switch (o)}, returns {@code o}.
      */
     private static ExpressionTree matchedExpression(TreePath binding) {
-      if (binding == null
-          || binding.getParentPath().getLeaf() instanceof DeconstructionPatternTree) {
+      if (binding == null) {
         return null;
       }
       for (Tree enclosing : binding) {
@@ -758,7 +754,6 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
       MethodSymbol method = getSymbol(call);
       ExpressionTree receiver = ASTHelpers.getReceiver(call);
       return receiver != null
-          && !method.isStatic()
           && VIEW_METHODS.contains(method.name.toString())
           && method.owner.packge().getQualifiedName().contentEquals("java.util")
           && (ASTHelpers.isSubtype(method.owner.type, COLLECTION_TYPE.get(state), state)
@@ -795,7 +790,6 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
     /** True for {@code new ArrayList<>(names)}: nothing else refers to it. */
     private static boolean isNewJdkCollection(ExpressionTree expression) {
       return ASTHelpers.stripParentheses(expression) instanceof NewClassTree created
-          && created.getClassBody() == null
           // Its entries disappear when their keys are garbage collected.
           && !getType(created).tsym.getQualifiedName().contentEquals("java.util.WeakHashMap")
           && getType(created).tsym.packge().getQualifiedName().contentEquals("java.util");
@@ -812,6 +806,29 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
           && getSymbol(ref).owner.packge().getQualifiedName().contentEquals("java.util");
     }
 
+    /** True for the arguments of {@code mapping(String::trim, toList())}: toList() is last. */
+    private static boolean hasImmutableDownstream(List<? extends ExpressionTree> args) {
+      return !args.isEmpty() && isImmutableCollector(args.get(args.size() - 1));
+    }
+
+    /**
+     * True for {@code List::copyOf} after any collector, and for {@code
+     * Collections::unmodifiableList} after {@code toList()} or {@code
+     * toCollection(ArrayList::new)}.
+     */
+    private static boolean isImmutableFinisher(ExpressionTree finisher, ExpressionTree upstream) {
+      if (!(getSymbol(finisher) instanceof MethodSymbol method)) {
+        return false;
+      }
+      String name = method.owner.getQualifiedName() + "." + method.name;
+      // A view also requires a fresh or immutable backing collection.
+      return name.equals("java.util.List.copyOf")
+          || name.equals("java.util.Set.copyOf")
+          || name.equals("java.util.Map.copyOf")
+          || (name.startsWith("java.util.Collections.unmodifiable")
+              && (isImmutableCollector(upstream) || collectsIntoFreshCollection(upstream)));
+    }
+
     /**
      * True for {@code toUnmodifiableList()}, {@code collectingAndThen(toList(), List::copyOf)}, and
      * {@code toList()}, whose mutability is unspecified. False for a collector held in a variable.
@@ -821,21 +838,28 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
       if (!(getSymbol(expression) instanceof MethodSymbol factory)) {
         return false;
       }
+      List<? extends ExpressionTree> args =
+          expression instanceof MethodInvocationTree call ? call.getArguments() : List.of();
       return switch (factory.owner.getQualifiedName() + "." + factory.name) {
-        case "java.util.stream.Collectors.collectingAndThen" -> {
-          if (!(expression instanceof MethodInvocationTree wrapping)
-              || !(getSymbol(wrapping.getArguments().get(1)) instanceof MethodSymbol finisher)) {
-            yield false;
-          }
-          // A view also requires a fresh or immutable backing collection.
-          ExpressionTree downstream = wrapping.getArguments().get(0);
-          String name = finisher.owner.getQualifiedName() + "." + finisher.name;
-          yield name.equals("java.util.List.copyOf")
-              || name.equals("java.util.Set.copyOf")
-              || name.equals("java.util.Map.copyOf")
-              || (name.startsWith("java.util.Collections.unmodifiable")
-                  && (isImmutableCollector(downstream) || collectsIntoFreshCollection(downstream)));
-        }
+        case "java.util.stream.Collectors.collectingAndThen",
+            "com.google.mu.util.stream.BiCollectors.collectingAndThen" ->
+            args.size() == 2 // collectingAndThen(toList(), List::copyOf)
+                && isImmutableFinisher(args.get(1), args.get(0));
+        case "com.google.mu.util.stream.MoreCollectors.mapping" ->
+            args.size() == 3 // mapping(String::trim, toList(), List::copyOf)
+                ? isImmutableFinisher(args.get(2), args.get(1))
+                : hasImmutableDownstream(args); // mapping(Both::of, toMap())
+        case "java.util.stream.Collectors.mapping",
+            "java.util.stream.Collectors.filtering",
+            "java.util.stream.Collectors.flatMapping",
+            "com.google.mu.util.stream.MoreCollectors.flatMapping",
+            "com.google.mu.util.stream.MoreCollectors.flatteningMaps",
+            "com.google.mu.util.stream.MoreCollectors.allMin",
+            "com.google.mu.util.stream.MoreCollectors.allMax",
+            "com.google.mu.util.stream.BiCollectors.mapping",
+            "com.google.mu.util.stream.BiCollectors.flatMapping",
+            "com.google.mu.util.stream.BiCollectors.inverse" ->
+            hasImmutableDownstream(args);
         case "java.util.stream.Collectors.toUnmodifiableList",
             "java.util.stream.Collectors.toUnmodifiableSet",
             "java.util.stream.Collectors.toUnmodifiableMap",

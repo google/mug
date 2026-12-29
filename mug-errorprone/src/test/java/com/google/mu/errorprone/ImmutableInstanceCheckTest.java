@@ -738,7 +738,6 @@ public final class ImmutableInstanceCheckTest {
                     // BUG: Diagnostic contains: must be immutable
                     stream.collect(BiCollectors.summarizingInt((k, v) -> v));
                 @ImmutableInstance Map<Integer, String> invertedMap =
-                    // BUG: Diagnostic contains: must be immutable
                     stream.collect(BiCollectors.inverse(BiCollectors.toMap()));
                 @ImmutableInstance Map<String, Integer> twoArgMapCopy =
                     // BUG: Diagnostic contains: must be immutable
@@ -2882,6 +2881,685 @@ public final class ImmutableInstanceCheckTest {
                 if (requireNonNull(mutable) instanceof List<?> list) {
                   list.clear();
                 }
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void conditional_bothBranchesMustBeImmutable() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.List;
+
+            class Test {
+              void test(boolean flag, List<String> mutable) {
+                @ImmutableInstance List<String> both = flag ? List.of("a") : List.of();
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance List<String> mutableTrue = flag ? mutable : List.of();
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance List<String> mutableFalse = flag ? List.of() : mutable;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void assignmentExpression_toUnannotatedVariableHasTheAssignedValue() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.List;
+
+            class Test {
+              static void send(@ImmutableInstance Object value) {}
+              void test(List<String> unknown) {
+                List<String> local;
+                send(local = List.of());
+                // BUG: Diagnostic contains: must be immutable
+                send(local = unknown);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void arrays_fromGenericContractsAreRejected() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+
+            class Test {
+              interface Source<T> { @ImmutableInstance T get(); }
+              interface Sink<T> { void accept(@ImmutableInstance T value); }
+              static void send(@ImmutableInstance Object value) {}
+              void test(Source<int[]> arrays, Source<String> strings) {
+                send(strings.get());
+                // BUG: Diagnostic contains: must be immutable
+                send(arrays.get());
+                // BUG: Diagnostic contains: must be immutable
+                Source<int[]> arrayCopy = arrays::get;
+                // BUG: Diagnostic contains: must be immutable
+                Sink<int[]> arraySink = array -> send(array);
+                Sink<String> stringSink = string -> send(string);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void finalFields_ofAnotherTopLevelClassAreNotFollowed() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.List;
+
+            class Constants {
+              static final List<String> NAMES = List.of("a");
+              @ImmutableInstance static final List<String> ANNOTATED = List.of("a");
+            }
+
+            class Test {
+              static class Nested {
+                static final List<String> NAMES = List.of("a");
+              }
+              void test() {
+                @ImmutableInstance List<String> nested = Nested.NAMES;
+                @ImmutableInstance List<String> annotated = Constants.ANNOTATED;
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance List<String> other = Constants.NAMES;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void annotatedBindingsAndLoopVariables_acceptedFromImmutableSources() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.List;
+
+            class Test {
+              record Row(@ImmutableInstance List<String> names, List<String> others) {}
+              void test(
+                  @ImmutableInstance Object value,
+                  Object unknown,
+                  String[] strings,
+                  Object[] objects) {
+                if (value instanceof @ImmutableInstance List<?> list) {}
+                // BUG: Diagnostic contains: must be immutable
+                if (unknown instanceof @ImmutableInstance List<?> list) {}
+                if (unknown instanceof Row(@ImmutableInstance List<String> names, var others)) {}
+                // BUG: Diagnostic contains: must be immutable
+                if (unknown instanceof Row(var names, @ImmutableInstance List<String> others)) {}
+                for (@ImmutableInstance Object element : strings) {}
+                // BUG: Diagnostic contains: must be immutable
+                for (@ImmutableInstance Object element : objects) {}
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void methodReferences_annotatedReturnsAndImmutableReceiverTypes() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.ArrayList;
+            import java.util.List;
+
+            class Test {
+              interface Source<T> { @ImmutableInstance T get(); }
+              interface Sink<T> { void accept(@ImmutableInstance T value); }
+              record Counter(int count) {
+                Counter increment() { return new Counter(count + 1); }
+              }
+              @ImmutableInstance List<String> names() { return List.of(); }
+              List<String> unknown() { return new ArrayList<>(); }
+              void test() {
+                Source<List<String>> annotated = this::names;
+                // BUG: Diagnostic contains: must be immutable
+                Source<List<String>> unannotated = this::unknown;
+                Sink<Counter> immutableType = Counter::increment;
+                // BUG: Diagnostic contains: clear() looks like a mutator
+                Sink<List<String>> mutableType = List::clear;
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void viewsOfImmutableCollections_onlyJdkViewMethods() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.AbstractMap;
+            import java.util.HashSet;
+            import java.util.Map;
+            import java.util.Set;
+
+            class Test {
+              static class Registry extends AbstractMap<String, String> {
+                private final Set<String> keys = new HashSet<>();
+                @Override public Set<Map.Entry<String, String>> entrySet() { return Set.of(); }
+                @Override public Set<String> keySet() { return keys; }
+              }
+              void test(
+                  @ImmutableInstance Map<String, String> map, @ImmutableInstance Registry custom) {
+                @ImmutableInstance Set<String> keys = map.keySet();
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance Set<String> customKeys = custom.keySet();
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void collectingAndThen_wrapsOnlyNewJdkCollectionFromCollectors() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.ArrayList;
+            import java.util.Collections;
+            import java.util.List;
+            import java.util.function.Supplier;
+            import java.util.stream.Collector;
+            import java.util.stream.Collectors;
+            import java.util.stream.Stream;
+
+            class Test {
+              static class Tracked<T> extends ArrayList<T> {}
+              static <T> Collector<T, ?, List<T>> toCollection(Supplier<List<T>> factory) {
+                return Collectors.toCollection(factory);
+              }
+              void test(List<String> shared) {
+                @ImmutableInstance List<String> fresh = Stream.of("a").collect(
+                    Collectors.collectingAndThen(
+                        Collectors.toCollection(ArrayList::new), Collections::unmodifiableList));
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance List<String> customClass = Stream.of("a").collect(
+                    Collectors.collectingAndThen(
+                        Collectors.toCollection(Tracked::new), Collections::unmodifiableList));
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance List<String> sharedView = Stream.of("a").collect(
+                    Collectors.collectingAndThen(
+                        Collectors.toCollection(shared::reversed), Collections::unmodifiableList));
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance List<String> customCollector = Stream.of("a").collect(
+                    Collectors.collectingAndThen(
+                        toCollection(ArrayList::new), Collections::unmodifiableList));
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void collectingAndThen_setAndMapCopies() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.HashMap;
+            import java.util.HashSet;
+            import java.util.Map;
+            import java.util.Set;
+            import java.util.stream.Collectors;
+            import java.util.stream.Stream;
+
+            class Test {
+              void test() {
+                @ImmutableInstance Set<String> set = Stream.of("a").collect(
+                    Collectors.collectingAndThen(
+                        Collectors.toCollection(HashSet::new), Set::copyOf));
+                @ImmutableInstance Map<String, String> map = Stream.of("a").collect(
+                    Collectors.collectingAndThen(
+                        Collectors.toMap(s -> s, s -> s, (a, b) -> a, HashMap::new), Map::copyOf));
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void annotationsAreImmutable() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+
+            class Test {
+              void test(Deprecated annotation, Class<?> type) {
+                @ImmutableInstance Object direct = annotation;
+                @ImmutableInstance Object found = type.getAnnotation(Deprecated.class);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void jdkFactories_entryAndEmptySortedCollections() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.Collections;
+            import java.util.Map;
+            import java.util.NavigableSet;
+            import java.util.SortedMap;
+
+            class Test {
+              void test() {
+                @ImmutableInstance Map.Entry<String, Integer> entry = Map.entry("a", 1);
+                @ImmutableInstance SortedMap<String, String> map = Collections.emptySortedMap();
+                @ImmutableInstance NavigableSet<String> set = Collections.emptyNavigableSet();
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void mutators_updateDecrementAndTransfer() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+
+            class Test {
+              interface Account {
+                void updateBalance();
+                int decrementAndGet();
+                void transferTo(Account other);
+                int balance();
+              }
+              void test(@ImmutableInstance Account account, Account other) {
+                // BUG: Diagnostic contains: updateBalance() looks like a mutator
+                account.updateBalance();
+                // BUG: Diagnostic contains: decrementAndGet() looks like a mutator
+                account.decrementAndGet();
+                // BUG: Diagnostic contains: transferTo() looks like a mutator
+                account.transferTo(other);
+                account.balance();
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void mutators_staticMethodsDoNotModifyTheInstance() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+
+            class Test {
+              static class Config {
+                static void setDefault(String value) {}
+                void setValue(String value) {}
+              }
+              void test(@ImmutableInstance Config config) {
+                config.setDefault("a");
+                // BUG: Diagnostic contains: setValue() looks like a mutator
+                config.setValue("a");
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void unmodifiableWrappers_anonymousSubclassIsNotAJdkCollection() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.ArrayList;
+            import java.util.Collections;
+            import java.util.List;
+
+            class Test {
+              void test(List<String> names) {
+                @ImmutableInstance List<String> copy =
+                    Collections.unmodifiableList(new ArrayList<>(names));
+                @ImmutableInstance List<String> anonymous =
+                    // BUG: Diagnostic contains: must be immutable
+                    Collections.unmodifiableList(new ArrayList<>(names) {});
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void jdkCollectors_mappingFilteringAndFlatMappingFollowTheDownstream() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.ArrayList;
+            import java.util.stream.Collectors;
+            import java.util.stream.Stream;
+
+            class Test {
+              void test(Stream<String> strings) {
+                @ImmutableInstance Object mapped =
+                    strings.collect(Collectors.mapping(s -> s, Collectors.toList()));
+                @ImmutableInstance Object mutableMapped =
+                    // BUG: Diagnostic contains: must be immutable
+                    strings.collect(
+                        Collectors.mapping(s -> s, Collectors.toCollection(ArrayList::new)));
+
+                @ImmutableInstance Object filtered =
+                    strings.collect(Collectors.filtering(s -> true, Collectors.toList()));
+                @ImmutableInstance Object mutableFiltered =
+                    // BUG: Diagnostic contains: must be immutable
+                    strings.collect(
+                        Collectors.filtering(s -> true, Collectors.toCollection(ArrayList::new)));
+
+                @ImmutableInstance Object flatMapped =
+                    strings.collect(Collectors.flatMapping(s -> Stream.of(s), Collectors.toList()));
+                @ImmutableInstance Object mutableFlatMapped =
+                    // BUG: Diagnostic contains: must be immutable
+                    strings.collect(
+                        Collectors.flatMapping(
+                            s -> Stream.of(s), Collectors.toCollection(ArrayList::new)));
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void moreCollectors_combinatorsFollowTheDownstream() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import com.google.mu.util.Both;
+            import com.google.mu.util.stream.BiCollectors;
+            import com.google.mu.util.stream.BiStream;
+            import com.google.mu.util.stream.MoreCollectors;
+            import java.util.ArrayList;
+            import java.util.Comparator;
+            import java.util.HashMap;
+            import java.util.Map;
+            import java.util.stream.Collectors;
+            import java.util.stream.Stream;
+
+            class Test {
+              void test(Stream<Map<String, Integer>> maps, Stream<String> strings) {
+                @ImmutableInstance Object flattenedMaps =
+                    maps.collect(MoreCollectors.flatteningMaps(BiCollectors.toMap()));
+                @ImmutableInstance Object mutableFlattenedMaps =
+                    // BUG: Diagnostic contains: must be immutable
+                    maps.collect(
+                        MoreCollectors.flatteningMaps(BiCollectors.toMap(() -> new HashMap<>())));
+
+                @ImmutableInstance Object flatMapped =
+                    strings.collect(
+                        MoreCollectors.flatMapping(s -> BiStream.of(s, 1), BiCollectors.toMap()));
+                @ImmutableInstance Object mutableFlatMapped =
+                    // BUG: Diagnostic contains: must be immutable
+                    strings.collect(
+                        MoreCollectors.flatMapping(
+                            s -> BiStream.of(s, 1), BiCollectors.toMap(() -> new HashMap<>())));
+
+                @ImmutableInstance Object mapped =
+                    strings.collect(
+                        MoreCollectors.mapping(s -> Both.of(s, 1), BiCollectors.toMap()));
+                @ImmutableInstance Object mutableMapped =
+                    // BUG: Diagnostic contains: must be immutable
+                    strings.collect(
+                        MoreCollectors.mapping(
+                            s -> Both.of(s, 1), BiCollectors.toMap(() -> new HashMap<>())));
+
+                @ImmutableInstance Object smallest =
+                    strings.collect(
+                        MoreCollectors.allMin(Comparator.naturalOrder(), Collectors.toList()));
+                @ImmutableInstance Object mutableSmallest =
+                    // BUG: Diagnostic contains: must be immutable
+                    strings.collect(
+                        MoreCollectors.allMin(
+                            Comparator.naturalOrder(), Collectors.toCollection(ArrayList::new)));
+
+                @ImmutableInstance Object largest =
+                    strings.collect(
+                        MoreCollectors.allMax(Comparator.naturalOrder(), Collectors.toList()));
+                @ImmutableInstance Object mutableLargest =
+                    // BUG: Diagnostic contains: must be immutable
+                    strings.collect(
+                        MoreCollectors.allMax(
+                            Comparator.naturalOrder(), Collectors.toCollection(ArrayList::new)));
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void biCollectors_combinatorsFollowTheDownstream() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import com.google.mu.util.Both;
+            import com.google.mu.util.stream.BiCollectors;
+            import com.google.mu.util.stream.BiStream;
+            import java.util.ArrayList;
+            import java.util.HashMap;
+            import java.util.stream.Collectors;
+            import java.util.stream.Stream;
+
+            class Test {
+              void test(BiStream<String, Integer> pairs) {
+                // mapping(BiFunction, Collector)
+                @ImmutableInstance Object keys =
+                    pairs.collect(BiCollectors.mapping((k, v) -> k, Collectors.toList()));
+                @ImmutableInstance Object mutableKeys =
+                    // BUG: Diagnostic contains: must be immutable
+                    pairs.collect(
+                        BiCollectors.mapping(
+                            (k, v) -> k, Collectors.toCollection(ArrayList::new)));
+
+                // mapping(BiFunction, BiFunction, BiCollector)
+                @ImmutableInstance Object biMapped =
+                    pairs.collect(
+                        BiCollectors.mapping((k, v) -> k, (k, v) -> v, BiCollectors.toMap()));
+                @ImmutableInstance Object mutableBiMapped =
+                    // BUG: Diagnostic contains: must be immutable
+                    pairs.collect(
+                        BiCollectors.mapping(
+                            (k, v) -> k, (k, v) -> v, BiCollectors.toMap(() -> new HashMap<>())));
+
+                // mapping(Function, Function, BiCollector)
+                @ImmutableInstance Object remapped =
+                    pairs.collect(BiCollectors.mapping(k -> k, v -> v, BiCollectors.toMap()));
+                @ImmutableInstance Object mutableRemapped =
+                    // BUG: Diagnostic contains: must be immutable
+                    pairs.collect(
+                        BiCollectors.mapping(
+                            k -> k, v -> v, BiCollectors.toMap(() -> new HashMap<>())));
+
+                // mapping(BiFunction returning Both, BiCollector)
+                @ImmutableInstance Object swapped =
+                    pairs.collect(
+                        BiCollectors.mapping((k, v) -> Both.of(v, k), BiCollectors.toMap()));
+                @ImmutableInstance Object mutableSwapped =
+                    // BUG: Diagnostic contains: must be immutable
+                    pairs.collect(
+                        BiCollectors.mapping(
+                            (k, v) -> Both.of(v, k), BiCollectors.toMap(() -> new HashMap<>())));
+
+                // flatMapping(BiFunction returning Stream, Collector)
+                @ImmutableInstance Object flatKeys =
+                    pairs.collect(
+                        BiCollectors.flatMapping((k, v) -> Stream.of(k), Collectors.toList()));
+                @ImmutableInstance Object mutableFlatKeys =
+                    // BUG: Diagnostic contains: must be immutable
+                    pairs.collect(
+                        BiCollectors.flatMapping(
+                            (k, v) -> Stream.of(k), Collectors.toCollection(ArrayList::new)));
+
+                // flatMapping(BiFunction returning BiStream, BiCollector)
+                @ImmutableInstance Object flatPairs =
+                    pairs.collect(
+                        BiCollectors.flatMapping(
+                            (k, v) -> BiStream.of(k, v), BiCollectors.toMap()));
+                @ImmutableInstance Object mutableFlatPairs =
+                    // BUG: Diagnostic contains: must be immutable
+                    pairs.collect(
+                        BiCollectors.flatMapping(
+                            (k, v) -> BiStream.of(k, v),
+                            BiCollectors.toMap(() -> new HashMap<>())));
+
+                @ImmutableInstance Object inverted =
+                    pairs.collect(BiCollectors.inverse(BiCollectors.toMap()));
+                @ImmutableInstance Object mutableInverted =
+                    // BUG: Diagnostic contains: must be immutable
+                    pairs.collect(BiCollectors.inverse(BiCollectors.toMap(() -> new HashMap<>())));
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void biCollectors_collectingAndThenFollowsTheFinisher() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import com.google.mu.util.stream.BiCollectors;
+            import com.google.mu.util.stream.BiStream;
+            import java.util.Collections;
+            import java.util.HashMap;
+            import java.util.Map;
+
+            class Test {
+              void test(BiStream<String, Integer> pairs) {
+                @ImmutableInstance Object copied =
+                    pairs.collect(
+                        BiCollectors.collectingAndThen(
+                            BiCollectors.toMap(() -> new HashMap<>()), Map::copyOf));
+                @ImmutableInstance Object wrapped =
+                    pairs.collect(
+                        BiCollectors.collectingAndThen(
+                            BiCollectors.toMap(), Collections::unmodifiableMap));
+                @ImmutableInstance Object wrappedMutable =
+                    // BUG: Diagnostic contains: must be immutable
+                    pairs.collect(
+                        BiCollectors.collectingAndThen(
+                            BiCollectors.toMap(() -> new HashMap<>()),
+                            Collections::unmodifiableMap));
+                @ImmutableInstance Object unchanged =
+                    // BUG: Diagnostic contains: must be immutable
+                    pairs.collect(BiCollectors.collectingAndThen(BiCollectors.toMap(), map -> map));
+
+                // The overloads that finish a BiStream or a pair of results aren't followed.
+                @ImmutableInstance Object fromStream =
+                    // BUG: Diagnostic contains: must be immutable
+                    pairs.collect(BiCollectors.collectingAndThen(stream -> stream.toMap()));
+                @ImmutableInstance Object fromPair =
+                    // BUG: Diagnostic contains: must be immutable
+                    pairs.collect(
+                        BiCollectors.collectingAndThen(
+                            BiCollectors.partitioningBy((k, v) -> v > 0, BiCollectors.toMap()),
+                            (positive, others) -> positive));
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void moreCollectors_mappingWithOutputMapperFollowsTheFinisher() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import com.google.mu.util.stream.MoreCollectors;
+            import java.util.ArrayList;
+            import java.util.Collections;
+            import java.util.List;
+            import java.util.stream.Collectors;
+            import java.util.stream.Stream;
+
+            class Test {
+              void test(Stream<String> strings, List<String> shared) {
+                @ImmutableInstance Object copied =
+                    strings.collect(
+                        MoreCollectors.mapping(
+                            s -> s, Collectors.toCollection(() -> shared), List::copyOf));
+                @ImmutableInstance Object wrapped =
+                    strings.collect(
+                        MoreCollectors.mapping(
+                            s -> s,
+                            Collectors.toCollection(ArrayList::new),
+                            Collections::unmodifiableList));
+                @ImmutableInstance Object wrappedShared =
+                    // BUG: Diagnostic contains: must be immutable
+                    strings.collect(
+                        MoreCollectors.mapping(
+                            s -> s,
+                            Collectors.toCollection(() -> shared),
+                            Collections::unmodifiableList));
+                @ImmutableInstance Object unchanged =
+                    // BUG: Diagnostic contains: must be immutable
+                    strings.collect(
+                        MoreCollectors.mapping(s -> s, Collectors.toList(), list -> list));
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void moreCollectors_collectingAndThenIsNotFollowed() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import com.google.mu.util.stream.MoreCollectors;
+            import java.util.List;
+            import java.util.stream.Collectors;
+            import java.util.stream.Stream;
+
+            class Test {
+              void test(Stream<String> strings) {
+                // Its finisher takes a pair of results. No copy or wrapper is recognized for it.
+                @ImmutableInstance Object fromPair =
+                    // BUG: Diagnostic contains: must be immutable
+                    strings.collect(
+                        MoreCollectors.collectingAndThen(
+                            MoreCollectors.partitioningBy(s -> s.isEmpty(), Collectors.toList()),
+                            (empty, others) -> empty));
+                @ImmutableInstance Object pairOfLists =
+                    // BUG: Diagnostic contains: must be immutable
+                    strings.collect(
+                        MoreCollectors.collectingAndThen(
+                            MoreCollectors.partitioningBy(s -> s.isEmpty(), Collectors.toList()),
+                            List::of));
               }
             }
             """)
