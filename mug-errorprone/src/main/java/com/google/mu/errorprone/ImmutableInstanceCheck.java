@@ -148,7 +148,13 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
       throws ErrorReport {
     MethodSymbol method = getSymbol(tree);
     requireImmutableArgs(method, tree.getArguments(), state);
-    requireNotMutating(tree, ASTHelpers.getReceiver(tree), method, state);
+    if (isCollectionsMutator(method)) {
+      checkingOn(tree).require(
+          new Proof(state).canBeMutated(tree.getArguments().get(0)),
+          MUST_NOT_BE_MODIFIED, method.name);
+    } else {
+      requireNotMutating(tree, ASTHelpers.getReceiver(tree), method, state);
+    }
   }
 
   @Override public void checkConstructorCall(NewClassTree tree, VisitorState state)
@@ -259,10 +265,12 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
     int receivers = ref.kind.isUnbound() ? 1 : 0;
     Proof proof = new Proof(state);
     requireNotMutating(tree, tree.getQualifierExpression(), method, state);
-    if (receivers == 1 // List::clear assigned to Sink { void accept(@ImmutableInstance List l); }
-        && isAnnotated(target.params().head, state)
-        && !proof.isImmutableType(supplied.get(0))) {
-      checkingOn(tree).require(!isMutatorName(method.name), MUST_NOT_BE_MODIFIED, method.name);
+    // List::clear and Collections::sort both modify the first supplied value.
+    boolean mutatesReceiver =
+        receivers == 1 && isMutatorName(method.name) && !proof.isImmutableType(supplied.get(0));
+    if (mutatesReceiver || isCollectionsMutator(method)) {
+      checkingOn(tree).require(
+          !isAnnotated(target.params().head, state), MUST_NOT_BE_MODIFIED, method.name);
     }
     for (int i = 0; i < supplied.size(); i++) {
       if (!proof.isImmutableParam(target, supplied, i)) {
@@ -332,6 +340,17 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
       }
     }
     return getSymbol(tree);
+  }
+
+  /// ```
+  /// Collections.sort(list), copy(dest, src), addAll(c, a, b) => true  (modifies the 1st arg)
+  /// Collections.max(list), unmodifiableList(list)            => false
+  /// ```
+  private static boolean isCollectionsMutator(MethodSymbol method) {
+    return method.isStatic()
+        && method.owner.getQualifiedName().contentEquals("java.util.Collections")
+        && (method.getReturnType().getKind() == TypeKind.VOID
+            || isMutatorName(method.name)); // addAll(), replaceAll()
   }
 
   /// Rejects `list.add(x)` and `list::add` on an `@ImmutableInstance`.

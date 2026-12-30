@@ -102,15 +102,19 @@ import java.lang.annotation.Target;
  * void send(@ImmutableInstance List<String> headers) {
  *   headers.add("Accept");     // error
  *   headers.clear();           // error
+ *   Collections.sort(headers); // error
  *   headers.subList(0, 1);     // OK
  *   headers.get(0).isEmpty();  // OK
  * }
  * }</pre>
  *
- * <p>This includes method references such as {@code headers::clear} and views such as {@code
- * headers.subList(0, 1)}. The checker does not track mutations through unannotated aliases or
- * indirect modifications such as {@code headers.iterator().remove()} and {@code
- * Collections.sort(headers)}.
+ * <p>This includes method references such as {@code headers::clear}, mutations through views such
+ * as {@code headers.subList(0, 1).clear()}, and {@code Collections} methods that modify their first
+ * argument. For example, {@code Collections.copy(dest, headers)} is allowed if {@code dest} is
+ * mutable, but {@code Collections.copy(headers, src)} is not.
+ *
+ * <p>The checker does not track mutations through unannotated aliases or indirect modifications
+ * such as {@code headers.iterator().remove()}.
  *
  * <h2>Compared to Error Prone's {@code @Immutable}</h2>
  *

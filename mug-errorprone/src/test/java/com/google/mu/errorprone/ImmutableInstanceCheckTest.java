@@ -3497,6 +3497,83 @@ public final class ImmutableInstanceCheckTest {
   }
 
   @Test
+  public void mutators_collectionsModifyFirstArgument() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import static java.util.Collections.sort;
+
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.Collections;
+            import java.util.List;
+
+            class Test {
+              interface Action { void run(@ImmutableInstance List<String> list); }
+
+              static void reverse(List<String> list) {}
+
+              void test(
+                  @ImmutableInstance List<String> list, List<String> mutable, boolean flag) {
+                // BUG: Diagnostic contains: sort() looks like a mutator
+                sort(list);
+                // BUG: Diagnostic contains: sort() looks like a mutator
+                Collections.sort(flag ? list : mutable);
+                // BUG: Diagnostic contains: sort() looks like a mutator
+                Action inLambda = l -> Collections.sort(l);
+                // BUG: Diagnostic contains: sort() looks like a mutator
+                Collections.sort(list, String::compareTo);
+                // BUG: Diagnostic contains: reverse() looks like a mutator
+                Collections.reverse(list.subList(0, 2));
+                // BUG: Diagnostic contains: shuffle() looks like a mutator
+                Collections.shuffle(list);
+                // BUG: Diagnostic contains: swap() looks like a mutator
+                Collections.swap(list, 0, 1);
+                // BUG: Diagnostic contains: fill() looks like a mutator
+                Collections.fill(list, "x");
+                // BUG: Diagnostic contains: copy() looks like a mutator
+                Collections.copy(list, mutable);
+                // BUG: Diagnostic contains: rotate() looks like a mutator
+                Collections.rotate(list, 1);
+                // BUG: Diagnostic contains: replaceAll() looks like a mutator
+                Collections.replaceAll(list, "x", "y");
+                // BUG: Diagnostic contains: addAll() looks like a mutator
+                Collections.addAll(list, "x", "y");
+
+                Collections.copy(mutable, list);
+                Collections.sort(mutable);
+                Collections.sort(flag ? mutable : null);
+                Collections.binarySearch(list, "x");
+                reverse(list);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void mutators_collectionsMethodReferences() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.Collections;
+            import java.util.List;
+            import java.util.function.Consumer;
+
+            class Test {
+              interface Action { void run(@ImmutableInstance List<String> list); }
+              interface Copy { void copy(List<String> dest, @ImmutableInstance List<String> src); }
+
+              // BUG: Diagnostic contains: reverse() looks like a mutator
+              Action reverse = Collections::reverse;
+              Consumer<List<String>> sort = Collections::sort;
+              Copy copy = Collections::copy;
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void mutators_staticMethodsDoNotModifyTheInstance() {
     helper.addSourceLines(
             "Test.java",
