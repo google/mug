@@ -39,9 +39,14 @@ import java.lang.annotation.Target;
  *                                                             // as an @ImmutableInstance itself
  * }</pre>
  *
- * <p>Whoever receives the value can rely on it. A caller must pass an immutable instance to an
- * annotated parameter, and an annotated method must return one. The {@code mug-errorprone} plugin
- * reports a compilation error if it cannot establish that the instance is immutable.
+ * <p>You can also annotate a method with {@code @ImmutableInstance} to promise callers that
+ * they can assume the return value is immutable. Code that uses an {@code @ImmutableInstance}
+ * have the static guarantee that it won't change and can be safely shared across threads
+ * (but as with any immutable object, make sure to publish the reference safely,
+ * for example through a final or volatile field).
+ *
+ * <p>The {@code mug-errorprone} plugin reports a compilation error if it cannot establish
+ * that the instance is immutable.
  *
  * <h2>What "instance" means</h2>
  *
@@ -76,28 +81,19 @@ import java.lang.annotation.Target;
  * <p>{@code Collectors.toList()}, {@code toSet()}, {@code toMap()}, {@code groupingBy()} and
  * {@code partitioningBy()} don't specify whether their results can be modified, so the results
  * are not accepted. Use {@code Stream.toList()}, {@code toUnmodifiableList()}, {@code
- * toUnmodifiableSet()} or {@code toUnmodifiableMap()} instead. Where those don't fit, for example
+ * toUnmodifiableSet()} or {@code toUnmodifiableMap()} instead.
+ *
+ * <p>Where those don't fit, for example
  * because the {@code toUnmodifiable} collectors reject nulls, wrap the new collection: {@code
  * Collections.unmodifiableList(stream.collect(toList()))} and {@code
  * collectingAndThen(toList(), Collections::unmodifiableList)} are accepted, and so are the same
- * wrappers around {@code toCollection(ArrayList::new)}. The result of any other collector, such as
- * one you wrote yourself, isn't known to be new: copy it with {@code List.copyOf()}.
+ * wrappers around {@code toCollection(ArrayList::new)}.
  *
- * <p>The checker assumes that a parameterless instance method on an immutable receiver returns an
- * immutable collection if its declared return type is exactly {@code Collection}, {@code List},
- * {@code Set}, {@code Map}, one of their JDK sequenced, sorted or navigable interfaces, or
- * protobuf's {@code ProtocolStringList}. For example, {@code map.keySet()} and {@code
- * message.getValuesList()} qualify. A return type of {@code T}, {@code ArrayList}, {@code Queue},
- * {@code Deque} or {@code ConcurrentMap} does not. The checker does not verify that the method
- * keeps mutable aliases from escaping.
+ * <p>The result of any other collector, such as one you wrote yourself, isn't known to be new:
+ * make a defensive copy, or {@code @SuppressWarnings("ImmutableInstanceCheck")=}.
  *
  * <p>Sub-views of immutable JDK collections and maps, such as {@code list.subList(0, 1)} and
  * {@code map.headMap(key)}, also qualify.
- *
- * <p>For local variables and fields, including {@code static final} constants, the checker uses
- * the type or the {@code @ImmutableInstance} annotation, not the initializer. For example,
- * {@code final List<String> names = List.of("a")} needs the annotation to be passed to an
- * annotated parameter. A variable of type {@code ImmutableList<String>} does not.
  *
  * <h2>Calls that would modify the instance</h2>
  *
@@ -121,18 +117,11 @@ import java.lang.annotation.Target;
  *
  * <p>{@code @Immutable} is about a <em>class</em>: all of its instances must be immutable. {@code
  * @ImmutableInstance} is about one <em>instance</em>. Use {@code @Immutable} on classes you define,
- * and {@code @ImmutableInstance} where the declared type can't guarantee blanket immutability.
- * If the declared type is already immutable, such as {@code String} or {@code ImmutableList},
+ * and {@code @ImmutableInstance} where the declared type can't guarantee blanket immutability,
+ * but the expression can.
+ *
+ * <p>If the declared type is already immutable, such as {@code String} or {@code ImmutableList},
  * {@code @ImmutableInstance} adds nothing.
- *
- * <p>They also differ in depth. {@code @Immutable} is deep: a field of type {@code
- * ImmutableList<StringBuilder>} is an error in an {@code @Immutable} class. {@code
- * @ImmutableInstance} is shallow, so it accepts an {@code ImmutableList<StringBuilder>}.
- *
- * <h2>Limitations</h2>
- *
- * <p>{@code @ImmutableInstance} does not guarantee deep immutability, safe publication, thread
- * safety or non-nullness. There is no runtime check.
  *
  * @since 11.5
  */
