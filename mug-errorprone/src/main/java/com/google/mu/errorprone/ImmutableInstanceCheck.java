@@ -573,6 +573,7 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
 
   /// ```
   /// new ArrayList<>(names)                => true
+  /// EnumSet.of(A, B)                      => true
   /// stream.collect(toList())              => true
   /// Arrays.asList("a", "b")               => true
   /// Arrays.asList(new String[] {"a"})     => true
@@ -587,11 +588,16 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
       return !getType(created).tsym.getQualifiedName().contentEquals("java.util.WeakHashMap")
           && isInJavaUtil(getType(created).tsym);
     }
-    if (value instanceof MethodInvocationTree call
-        && qualifiedName(getSymbol(call)).equals("java.util.Arrays.asList")) {
-      return ((JCMethodInvocation) call).varargsElement != null
-          || (call.getArguments().size() == 1
-              && ASTHelpers.stripParentheses(call.getArguments().get(0)) instanceof NewArrayTree);
+    if (value instanceof MethodInvocationTree call) {
+      MethodSymbol method = getSymbol(call);
+      if (method.isStatic() && method.owner.getQualifiedName().contentEquals("java.util.EnumSet")) {
+        return true;
+      }
+      if (qualifiedName(method).equals("java.util.Arrays.asList")) {
+        return ((JCMethodInvocation) call).varargsElement != null
+            || (call.getArguments().size() == 1
+                && ASTHelpers.stripParentheses(call.getArguments().get(0)) instanceof NewArrayTree);
+      }
     }
     return collectorOf(value)
         .filter(ImmutableInstanceCheck::collectsIntoFreshCollection)

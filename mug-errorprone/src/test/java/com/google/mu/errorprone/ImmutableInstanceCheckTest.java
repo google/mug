@@ -1365,6 +1365,50 @@ public final class ImmutableInstanceCheckTest {
   }
 
   @Test
+  public void unmodifiableWrappers_ofEnumSet() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.Collection;
+            import java.util.Collections;
+            import java.util.EnumSet;
+            import java.util.Set;
+
+            class Test {
+              enum Color { RED, GREEN, BLUE }
+
+              void test(EnumSet<Color> existing, Collection<Color> collection, Color[] rest) {
+                @ImmutableInstance Set<Color> of =
+                    Collections.unmodifiableSet(EnumSet.of(Color.RED, Color.BLUE));
+                @ImmutableInstance Set<Color> ofVarargs =
+                    Collections.unmodifiableSet(EnumSet.of(Color.RED, rest));
+                @ImmutableInstance Set<Color> all =
+                    Collections.unmodifiableSet(EnumSet.allOf(Color.class));
+                @ImmutableInstance Set<Color> none =
+                    Collections.unmodifiableSet(EnumSet.noneOf(Color.class));
+                @ImmutableInstance Set<Color> range =
+                    Collections.unmodifiableSet(EnumSet.range(Color.RED, Color.BLUE));
+                @ImmutableInstance Set<Color> copyEnumSet =
+                    Collections.unmodifiableSet(EnumSet.copyOf(existing));
+                @ImmutableInstance Set<Color> copyCollection =
+                    Collections.unmodifiableSet(EnumSet.copyOf(collection));
+                @ImmutableInstance Set<Color> complement =
+                    Collections.unmodifiableSet(EnumSet.complementOf(existing));
+                @ImmutableInstance Collection<Color> asCollection =
+                    Collections.unmodifiableCollection(EnumSet.of(Color.RED));
+                // BUG: Diagnostic contains: must be immutable
+                @ImmutableInstance Set<Color> unwrapped = EnumSet.of(Color.RED);
+                @ImmutableInstance Set<Color> aliased =
+                    // BUG: Diagnostic contains: must be immutable
+                    Collections.unmodifiableSet(existing);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void enumConstructorArguments() {
     helper.addSourceLines(
             "Test.java",
@@ -4710,6 +4754,245 @@ public final class ImmutableInstanceCheckTest {
                             Collectors.collectingAndThen(
                                 Collectors.toCollection(ArrayList::new), MutableRow::new),
                             MutableRow::names));
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void jdkCollections_collectionSequencedAndSet() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.ArrayList;
+            import java.util.Arrays;
+            import java.util.Collection;
+            import java.util.Collections;
+            import java.util.LinkedHashSet;
+            import java.util.List;
+            import java.util.SequencedCollection;
+            import java.util.SequencedSet;
+            import java.util.Set;
+            import java.util.stream.Collectors;
+            import java.util.stream.Stream;
+
+            class Test {
+              void test(
+                  Collection<String> input,
+                  SequencedCollection<String> sequenced,
+                  Set<String> set,
+                  SequencedSet<String> sequencedSet,
+                  Stream<String> stream) {
+                @ImmutableInstance Collection<String> collectionCopy =
+                    Collections.unmodifiableCollection(new ArrayList<>(input));
+                @ImmutableInstance Collection<String> collectionCollected =
+                    Collections.unmodifiableCollection(stream.collect(Collectors.toList()));
+                @ImmutableInstance Collection<String> collectionThen =
+                    stream.collect(
+                        Collectors.collectingAndThen(
+                            Collectors.toList(), Collections::unmodifiableCollection));
+                @ImmutableInstance Collection<String> aliasedCollection =
+                    // BUG: Diagnostic contains: must be immutable
+                    Collections.unmodifiableCollection(input);
+
+                @ImmutableInstance SequencedCollection<String> seqLiteral = List.of("a", "b");
+                @ImmutableInstance SequencedCollection<String> seqCopy = List.copyOf(input);
+                @ImmutableInstance SequencedCollection<String> seqStream = stream.toList();
+                @ImmutableInstance SequencedCollection<String> seqListCopy =
+                    Collections.unmodifiableSequencedCollection(new ArrayList<>(input));
+                @ImmutableInstance SequencedCollection<String> seqSetCopy =
+                    Collections.unmodifiableSequencedCollection(new LinkedHashSet<>(input));
+                @ImmutableInstance SequencedCollection<String> seqAsList =
+                    Collections.unmodifiableSequencedCollection(Arrays.asList("a", "b"));
+                @ImmutableInstance SequencedCollection<String> seqCollected =
+                    Collections.unmodifiableSequencedCollection(
+                        stream.collect(Collectors.toList()));
+                @ImmutableInstance SequencedCollection<String> seqThen =
+                    stream.collect(
+                        Collectors.collectingAndThen(
+                            Collectors.toCollection(LinkedHashSet::new),
+                            Collections::unmodifiableSequencedCollection));
+                @ImmutableInstance SequencedCollection<String> aliasedSeq =
+                    // BUG: Diagnostic contains: must be immutable
+                    Collections.unmodifiableSequencedCollection(sequenced);
+
+                @ImmutableInstance Set<String> setCopy =
+                    Collections.unmodifiableSet(new LinkedHashSet<>(input));
+                @ImmutableInstance Set<String> setCollected =
+                    Collections.unmodifiableSet(stream.collect(Collectors.toSet()));
+                @ImmutableInstance Set<String> setThen =
+                    stream.collect(
+                        Collectors.collectingAndThen(
+                            Collectors.toSet(), Collections::unmodifiableSet));
+                @ImmutableInstance Set<String> aliasedSet =
+                    // BUG: Diagnostic contains: must be immutable
+                    Collections.unmodifiableSet(set);
+
+                @ImmutableInstance SequencedSet<String> seqSetEmpty = Collections.emptySortedSet();
+                @ImmutableInstance SequencedSet<String> seqSetCopied =
+                    Collections.unmodifiableSequencedSet(new LinkedHashSet<>(input));
+                @ImmutableInstance SequencedSet<String> seqSetCollected =
+                    Collections.unmodifiableSequencedSet(
+                        stream.collect(
+                            Collectors.<String, LinkedHashSet<String>>toCollection(
+                                LinkedHashSet::new)));
+                @ImmutableInstance SequencedSet<String> seqSetThen =
+                    stream.collect(
+                        Collectors.collectingAndThen(
+                            Collectors.toCollection(LinkedHashSet::new),
+                            Collections::unmodifiableSequencedSet));
+                @ImmutableInstance SequencedSet<String> aliasedSeqSet =
+                    // BUG: Diagnostic contains: must be immutable
+                    Collections.unmodifiableSequencedSet(sequencedSet);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void jdkCollections_sortedAndNavigableSets() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.Collection;
+            import java.util.Collections;
+            import java.util.NavigableSet;
+            import java.util.SortedSet;
+            import java.util.TreeSet;
+            import java.util.stream.Collectors;
+            import java.util.stream.Stream;
+
+            class Test {
+              void test(
+                  Collection<String> input,
+                  SortedSet<String> sortedSet,
+                  NavigableSet<String> navigableSet,
+                  Stream<String> stream) {
+                @ImmutableInstance SortedSet<String> sortedEmpty = Collections.emptySortedSet();
+                @ImmutableInstance SortedSet<String> sortedCopy =
+                    Collections.unmodifiableSortedSet(new TreeSet<>(input));
+                @ImmutableInstance SortedSet<String> sortedCollected =
+                    Collections.unmodifiableSortedSet(
+                        stream.collect(Collectors.toCollection(TreeSet::new)));
+                @ImmutableInstance SortedSet<String> sortedThen =
+                    stream.collect(
+                        Collectors.collectingAndThen(
+                            Collectors.toCollection(TreeSet::new),
+                            Collections::unmodifiableSortedSet));
+                @ImmutableInstance SortedSet<String> aliasedSorted =
+                    // BUG: Diagnostic contains: must be immutable
+                    Collections.unmodifiableSortedSet(sortedSet);
+
+                @ImmutableInstance NavigableSet<String> navEmpty = Collections.emptyNavigableSet();
+                @ImmutableInstance NavigableSet<String> navCopy =
+                    Collections.unmodifiableNavigableSet(new TreeSet<>(input));
+                @ImmutableInstance NavigableSet<String> navCollected =
+                    Collections.unmodifiableNavigableSet(
+                        stream.collect(Collectors.toCollection(TreeSet::new)));
+                @ImmutableInstance NavigableSet<String> navThen =
+                    stream.collect(
+                        Collectors.collectingAndThen(
+                            Collectors.toCollection(TreeSet::new),
+                            Collections::unmodifiableNavigableSet));
+                @ImmutableInstance NavigableSet<String> aliasedNav =
+                    // BUG: Diagnostic contains: must be immutable
+                    Collections.unmodifiableNavigableSet(navigableSet);
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void jdkCollections_mapSequencedSortedAndNavigableMaps() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import com.google.mu.util.stream.BiCollectors;
+            import com.google.mu.util.stream.BiStream;
+            import java.util.Collections;
+            import java.util.EnumMap;
+            import java.util.HashMap;
+            import java.util.LinkedHashMap;
+            import java.util.List;
+            import java.util.Map;
+            import java.util.NavigableMap;
+            import java.util.SequencedMap;
+            import java.util.SortedMap;
+            import java.util.TreeMap;
+            import java.util.stream.Collectors;
+            import java.util.stream.Stream;
+
+            class Test {
+              enum Key { A, B }
+
+              void test(
+                  Map<String, String> map,
+                  EnumMap<Key, String> enumMap,
+                  SequencedMap<String, String> sequencedMap,
+                  SortedMap<String, String> sortedMap,
+                  NavigableMap<String, String> navigableMap,
+                  Stream<String> stream,
+                  BiStream<String, String> biStream) {
+                @ImmutableInstance Map<String, String> mergedMap =
+                    stream.collect(Collectors.toUnmodifiableMap(s -> s, s -> s, (a, b) -> b));
+                @ImmutableInstance Map<String, String> hashMapCopy =
+                    Collections.unmodifiableMap(new HashMap<>(map));
+                @ImmutableInstance Map<Key, String> enumMapCopy =
+                    Collections.unmodifiableMap(new EnumMap<>(enumMap));
+                @ImmutableInstance Map<Integer, List<String>> groupedMap =
+                    Collections.unmodifiableMap(
+                        stream.collect(Collectors.groupingBy(String::length)));
+                @ImmutableInstance Map<Boolean, List<String>> partitionedMap =
+                    Collections.unmodifiableMap(
+                        stream.collect(Collectors.partitioningBy(String::isEmpty)));
+                @ImmutableInstance Map<String, String> collectedMapThen =
+                    stream.collect(
+                        Collectors.collectingAndThen(
+                            Collectors.toMap(s -> s, s -> s), Collections::unmodifiableMap));
+                @ImmutableInstance Map<Boolean, List<String>> partitionedMapThen =
+                    stream.collect(
+                        Collectors.collectingAndThen(
+                            Collectors.partitioningBy(String::isEmpty),
+                            Collections::unmodifiableMap));
+                @ImmutableInstance Map<String, String> biCollectedMap =
+                    Collections.unmodifiableMap(biStream.collect(Collectors::toMap));
+                @ImmutableInstance Map<String, String> biCollectedMapThen =
+                    biStream.collect(
+                        BiCollectors.collectingAndThen(
+                            Collectors::toMap, Collections::unmodifiableMap));
+                @ImmutableInstance Map<String, String> aliasedMap =
+                    // BUG: Diagnostic contains: must be immutable
+                    Collections.unmodifiableMap(map);
+
+                @ImmutableInstance SequencedMap<String, String> seqMapEmpty =
+                    Collections.emptySortedMap();
+                @ImmutableInstance SequencedMap<String, String> seqMapCopy =
+                    Collections.unmodifiableSequencedMap(new LinkedHashMap<>(map));
+                @ImmutableInstance SequencedMap<String, String> aliasedSeqMap =
+                    // BUG: Diagnostic contains: must be immutable
+                    Collections.unmodifiableSequencedMap(sequencedMap);
+
+                @ImmutableInstance SortedMap<String, String> sortedMapEmpty =
+                    Collections.emptySortedMap();
+                @ImmutableInstance SortedMap<String, String> sortedMapCopy =
+                    Collections.unmodifiableSortedMap(new TreeMap<>(map));
+                @ImmutableInstance SortedMap<String, String> aliasedSortedMap =
+                    // BUG: Diagnostic contains: must be immutable
+                    Collections.unmodifiableSortedMap(sortedMap);
+
+                @ImmutableInstance NavigableMap<String, String> navMapEmpty =
+                    Collections.emptyNavigableMap();
+                @ImmutableInstance NavigableMap<String, String> navMapCopy =
+                    Collections.unmodifiableNavigableMap(new TreeMap<>(map));
+                @ImmutableInstance NavigableMap<String, String> aliasedNavMap =
+                    // BUG: Diagnostic contains: must be immutable
+                    Collections.unmodifiableNavigableMap(navigableMap);
               }
             }
             """)
