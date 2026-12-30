@@ -101,7 +101,7 @@ import java.lang.annotation.Target;
  *
  * <h2>Calls that would modify the instance</h2>
  *
- * <p>The checker flags calls to mutator methods on values declared {@code @ImmutableInstance}:
+ * <p>Calls to mutator methods on values declared {@code @ImmutableInstance} are flagged:
  *
  * <pre>{@code
  * void send(@ImmutableInstance List<String> headers) {
