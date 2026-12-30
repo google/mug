@@ -172,15 +172,19 @@ loadScripts(document, 'script');</script>
  void send(@ImmutableInstance List&lt;String&gt; headers) {
    headers.add("Accept");     // error
    headers.clear();           // error
+   Collections.sort(headers); // error
    headers.subList(0, 1);     // OK
    headers.get(0).isEmpty();  // OK
  }
  </code></pre>
 
- <p>This includes method references such as <code>headers::clear</code> and views such as <code>
- headers.subList(0, 1)</code>. The checker does not track mutations through unannotated aliases or
- indirect modifications such as <code>headers.iterator().remove()</code> and <code>
- Collections.sort(headers)</code>.
+ <p>This includes method references such as <code>headers::clear</code>, mutations through views such
+ as <code>headers.subList(0, 1).clear()</code>, and <code>Collections</code> methods that modify their first
+ argument. For example, <code>Collections.copy(dest, headers)</code> is allowed if <code>dest</code> is
+ mutable, but <code>Collections.copy(headers, src)</code> is not.
+
+ <p>The checker does not track mutations through unannotated aliases or indirect modifications
+ such as <code>headers.iterator().remove()</code>.
 
  <h2 id="compared-to-error-prone-s-immutable-heading">Compared to Error Prone's <code>@Immutable</code></h2>
 
