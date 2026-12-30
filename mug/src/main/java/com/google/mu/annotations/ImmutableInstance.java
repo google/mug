@@ -66,9 +66,6 @@ import java.lang.annotation.Target;
  *       Collections.unmodifiableList(Arrays.asList(a, b))} qualify, because nothing else refers to
  *       what they wrap. {@code Collections.unmodifiableList(Arrays.asList(array))} doesn't: the
  *       list is backed by {@code array}.
- *   <li><b>The instance, not the variable.</b> An annotated field or variable doesn't have to be
- *       {@code final}. It can be reassigned, as long as the new value is also an immutable
- *       instance.
  * </ul>
  *
  * <p>Lambda parameters inherit the contract of the functional interface, even when their types are
@@ -79,18 +76,20 @@ import java.lang.annotation.Target;
  * void} method, where it would mean nothing.
  *
  * <p>{@code Collectors.toList()}, {@code toSet()}, {@code toMap()}, {@code groupingBy()} and
- * {@code partitioningBy()} don't specify whether their results can be modified, so the results
- * are not accepted. Use {@code Stream.toList()}, {@code toUnmodifiableList()}, {@code
+ * {@code partitioningBy()} don't specify mutability, so cannot be trusted as immutable.
+ * Use {@code Stream.toList()}, {@code toUnmodifiableList()}, {@code
  * toUnmodifiableSet()} or {@code toUnmodifiableMap()} instead.
  *
  * <p>Where those don't fit, for example
- * because the {@code toUnmodifiable} collectors reject nulls, wrap the new collection: {@code
+ * because the {@code toUnmodifiable*()} collectors reject nulls, wrap the new collection: {@code
  * Collections.unmodifiableList(stream.collect(toList()))} and {@code
- * collectingAndThen(toList(), Collections::unmodifiableList)} are accepted, and so are the same
- * wrappers around {@code toCollection(ArrayList::new)}.
+ * collectingAndThen(toList(), Collections::unmodifiableList)} are recognized as immutable
+ * instances.
  *
- * <p>The result of any other collector, such as one you wrote yourself, isn't known to be new:
- * make a defensive copy, or {@code @SuppressWarnings("ImmutableInstanceCheck")=}.
+ * <p>The result of any other collector, such as one you wrote yourself, may not be known as
+ * immutable: annotate the type with ErrorProne {@link
+ * com.google.errorprone.annotations.Immutable @Immutable} if you own the class,
+ * make a defensive copy, or {@code @SuppressWarnings("ImmutableInstanceCheck")}.
  *
  * <p>Sub-views of immutable JDK collections and maps, such as {@code list.subList(0, 1)} and
  * {@code map.headMap(key)}, also qualify.
