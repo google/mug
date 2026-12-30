@@ -1320,6 +1320,51 @@ public final class ImmutableInstanceCheckTest {
   }
 
   @Test
+  public void unmodifiableWrappers_ofArraysAsList() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ImmutableInstance;
+            import java.util.Arrays;
+            import java.util.Collection;
+            import java.util.Collections;
+            import java.util.List;
+
+            class Test {
+              void test(String[] array, int[] ints, boolean flag) {
+                @ImmutableInstance List<String> varargs =
+                    Collections.unmodifiableList(Arrays.asList("a", "b", "c"));
+                @ImmutableInstance Collection<String> asCollection =
+                    Collections.unmodifiableCollection(Arrays.asList("a", "b"));
+                @ImmutableInstance List<String> single =
+                    Collections.unmodifiableList(Arrays.asList("a"));
+                @ImmutableInstance List<String> empty =
+                    Collections.unmodifiableList(Arrays.asList());
+                @ImmutableInstance List<String> withNull =
+                    Collections.unmodifiableList(Arrays.asList("a", null));
+                @ImmutableInstance List<String> freshArray =
+                    Collections.unmodifiableList(Arrays.asList(new String[] {"a", "b"}));
+                @ImmutableInstance List<int[]> primitiveArrayElement =
+                    Collections.unmodifiableList(Arrays.asList(ints));
+                @ImmutableInstance List<String[]> nestedArrayElement =
+                    Collections.unmodifiableList(Arrays.<String[]>asList(array));
+                @ImmutableInstance List<String> aliasedArray =
+                    // BUG: Diagnostic contains: must be immutable
+                    Collections.unmodifiableList(Arrays.asList(array));
+                @ImmutableInstance List<String> conditionalArray =
+                    // BUG: Diagnostic contains: must be immutable
+                    Collections.unmodifiableList(
+                        Arrays.asList(flag ? new String[] {"a"} : array));
+                @ImmutableInstance List<String> unwrapped =
+                    // BUG: Diagnostic contains: must be immutable
+                    Arrays.asList("a", "b");
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
   public void enumConstructorArguments() {
     helper.addSourceLines(
             "Test.java",

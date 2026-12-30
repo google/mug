@@ -48,6 +48,7 @@ import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
+import com.sun.source.tree.NewArrayTree;
 import com.sun.source.tree.NewClassTree;
 import com.sun.source.tree.PatternTree;
 import com.sun.source.tree.ReturnTree;
@@ -70,6 +71,7 @@ import com.sun.tools.javac.code.Symbol.VarSymbol;
 import com.sun.tools.javac.code.Type;
 import com.sun.tools.javac.code.Type.IntersectionClassType;
 import com.sun.tools.javac.tree.JCTree.JCMemberReference;
+import com.sun.tools.javac.tree.JCTree.JCMethodInvocation;
 
 /**
  * Checks that values supplied under the {@code @ImmutableInstance} contract are immutable, that
@@ -569,14 +571,27 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
     return null;
   }
 
-  /// True for `new ArrayList<>(names)` and `stream.collect(toList())`; false for
-  /// `new WeakHashMap<>()` and `stream.collect(toCollection(() -> shared))`.
+  /// ```
+  /// new ArrayList<>(names)                => true
+  /// stream.collect(toList())              => true
+  /// Arrays.asList("a", "b")               => true
+  /// Arrays.asList(new String[] {"a"})     => true
+  /// Arrays.asList(existingArray)          => false
+  /// new WeakHashMap<>()                   => false
+  /// stream.collect(toCollection(() -> x)) => false
+  /// ```
   private static boolean isNewJdkCollection(ExpressionTree expression) {
     ExpressionTree value = ASTHelpers.stripParentheses(expression);
     if (value instanceof NewClassTree created) {
       // WeakHashMap entries disappear when their keys are garbage collected.
       return !getType(created).tsym.getQualifiedName().contentEquals("java.util.WeakHashMap")
           && isInJavaUtil(getType(created).tsym);
+    }
+    if (value instanceof MethodInvocationTree call
+        && qualifiedName(getSymbol(call)).equals("java.util.Arrays.asList")) {
+      return ((JCMethodInvocation) call).varargsElement != null
+          || (call.getArguments().size() == 1
+              && ASTHelpers.stripParentheses(call.getArguments().get(0)) instanceof NewArrayTree);
     }
     return collectorOf(value)
         .filter(ImmutableInstanceCheck::collectsIntoFreshCollection)

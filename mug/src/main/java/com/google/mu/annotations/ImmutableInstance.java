@@ -56,8 +56,11 @@ import java.lang.annotation.Target;
  *       its functional interface is {@code @Immutable}.
  *   <li><b>The instance, not just this reference to it.</b> {@code
  *       Collections.unmodifiableList(list)} doesn't qualify: it can't be modified directly, but its
- *       content changes if {@code list} is modified elsewhere. {@code List.copyOf(list)} and
- *       {@code Collections.unmodifiableList(new ArrayList<>(list))} qualify.
+ *       content changes if {@code list} is modified elsewhere. {@code List.copyOf(list)}, {@code
+ *       Collections.unmodifiableList(new ArrayList<>(list))} and {@code
+ *       Collections.unmodifiableList(Arrays.asList(a, b))} qualify, because nothing else refers to
+ *       what they wrap. {@code Collections.unmodifiableList(Arrays.asList(array))} doesn't: the
+ *       list is backed by {@code array}.
  *   <li><b>The instance, not the variable.</b> An annotated field or variable doesn't have to be
  *       {@code final}. It can be reassigned, as long as the new value is also an immutable
  *       instance.
@@ -118,7 +121,7 @@ import java.lang.annotation.Target;
  *
  * <p>{@code @Immutable} is about a <em>class</em>: all of its instances must be immutable. {@code
  * @ImmutableInstance} is about one <em>instance</em>. Use {@code @Immutable} on classes you define,
- * and {@code @ImmutableInstance} where the declared type can't express that a value is immutable.
+ * and {@code @ImmutableInstance} where the declared type can't guarantee blanket immutability.
  * If the declared type is already immutable, such as {@code String} or {@code ImmutableList},
  * {@code @ImmutableInstance} adds nothing.
  *
