@@ -502,7 +502,9 @@ loadScripts(document, 'script');</script>
 <section class="detail" id="filter(java.util.List,java.util.function.Predicate)">
 <h3>filter</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public static</span>&nbsp;<span class="type-parameters">&lt;T&gt;</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/List.html" title="class or interface in java.util" class="external-link">List</a>&lt;T&gt;</span>&nbsp;<span class="element-name">filter</span><wbr><span class="parameters">(<a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/List.html" title="class or interface in java.util" class="external-link">List</a>&lt;T&gt;&nbsp;list,
+<div class="member-signature"><span class="annotations"><a href="../annotations/ImmutableInstance.html" title="annotation interface in com.google.mu.annotations">@ImmutableInstance</a>
+</span><span class="modifiers">public static</span>&nbsp;<span class="type-parameters">&lt;T&gt;</span>&nbsp;<span class="return-type"><a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/List.html" title="class or interface in java.util" class="external-link">List</a>&lt;T&gt;</span>&nbsp;<span class="element-name">filter</span><wbr><span class="parameters">(<a href="../annotations/ImmutableInstance.html" title="annotation interface in com.google.mu.annotations">@ImmutableInstance</a>
+ <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/List.html" title="class or interface in java.util" class="external-link">List</a>&lt;T&gt;&nbsp;list,
  <a href="https://docs.oracle.com/en/java/javase/24/docs/api/java.base/java/util/function/Predicate.html" title="class or interface in java.util.function" class="external-link">Predicate</a>&lt;? super T&gt;&nbsp;predicate)</span></div>
 <div class="block">Returns a list containing the elements of the given list that match the given predicate.
 
@@ -562,7 +564,8 @@ loadScripts(document, 'script');</script>
  because for max efficiency this method will attempt to return the <code>list</code> instance as is
  when all elements match the predicate, making it an <em>accidental</em> "view"; but if you
  later change <code>list</code>'s content, it may break expectations from your code that all elements
- in the <code>filter()</code>'ed list shall match the <code>predicate</code>.</div>
+ in the <code>filter()</code>'ed list shall match the <code>predicate</code>. The <code>mug-errorprone</code>
+ plugin reports an error if <code>list</code> cannot be proven immutable.</div>
 <dl class="notes">
 <dt>Since:</dt>
 <dd>10.7</dd>

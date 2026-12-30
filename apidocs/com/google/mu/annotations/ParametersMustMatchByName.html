@@ -104,8 +104,8 @@ loadScripts(document, 'script');</script>
 
  <p>The <code>currentUser.getId()</code> expression matches the <code>userId</code> parameter name because
  the effective tokens of <code>currentUser.getId()</code> are <code>["current", "user", "id"]</code> ("get"
- and "is" prefixes are ignored). It includes as a subsequence the <code>["user", "id"]</code> tokens
- from <code>userId</code>.
+ and "is" prefixes are ignored). They contain the <code>["user", "id"]</code> tokens from <code>
+ userId</code> consecutively.
 
  <p>Occasionally, if the argument expression is indeed as expected despite not matching the
  parameter name, you can always add an explicit comment to tell the compiler <em>and the code

@@ -127,7 +127,7 @@ loadScripts(document, 'script');</script>
 
  <p>To guard against exponential backtracking caused by unfactored common prefixes in recursive
  grammars, rules also track backtracking per parse operation and throw <a href="Parser.ParseException.html" title="class in com.google.common.labs.parse"><code>Parser.ParseException</code></a>
- when excessive repeated backtracking is detected at an input position.</div>
+ when the input has been rescanned excessively.</div>
 </div>
 </section>
 <section class="summary">

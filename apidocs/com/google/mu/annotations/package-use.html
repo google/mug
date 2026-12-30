@@ -61,39 +61,80 @@ loadScripts(document, 'script');</script>
 <div class="summary-table two-column-summary">
 <div class="table-header col-first">Package</div>
 <div class="table-header col-last">Description</div>
-<div class="col-first even-row-color"><a href="#com.google.common.labs.regex">com.google.common.labs.regex</a></div>
+<div class="col-first even-row-color"><a href="#com.google.common.labs.email">com.google.common.labs.email</a></div>
 <div class="col-last even-row-color">
+<div class="block">A strict, i18n-compliant email address parser (requires dot-parse artifact)
+<br></div>
+</div>
+<div class="col-first odd-row-color"><a href="#com.google.common.labs.regex">com.google.common.labs.regex</a></div>
+<div class="col-last odd-row-color">
 <div class="block">Regex parser for dev tools (requires dot-parse artifact)
 <br></div>
 </div>
-<div class="col-first odd-row-color"><a href="#com.google.mu.bigquery">com.google.mu.bigquery</a></div>
-<div class="col-last odd-row-color">
+<div class="col-first even-row-color"><a href="#com.google.mu.bigquery">com.google.mu.bigquery</a></div>
+<div class="col-last even-row-color">
 <div class="block">BigQuery Client Library (requires <em>mug-bigquery</em> artifact)
 <br></div>
 </div>
-<div class="col-first even-row-color"><a href="#com.google.mu.safesql">com.google.mu.safesql</a></div>
+<div class="col-first odd-row-color"><a href="#com.google.mu.collect">com.google.mu.collect</a></div>
+<div class="col-last odd-row-color">
+<div class="block">A few useful collections
+<br></div>
+</div>
+<div class="col-first even-row-color"><a href="#com.google.mu.protobuf.util">com.google.mu.protobuf.util</a></div>
 <div class="col-last even-row-color">
+<div class="block">Google Protobuf utilities (requires <em>mug-protobuf</em> artifact)
+<br></div>
+</div>
+<div class="col-first odd-row-color"><a href="#com.google.mu.safesql">com.google.mu.safesql</a></div>
+<div class="col-last odd-row-color">
 <div class="block">Injection-safe SQL template (requires <em>mug-safesql</em> artifact)</div>
 </div>
-<div class="col-first odd-row-color"><a href="#com.google.mu.spanner">com.google.mu.spanner</a></div>
-<div class="col-last odd-row-color">
+<div class="col-first even-row-color"><a href="#com.google.mu.spanner">com.google.mu.spanner</a></div>
+<div class="col-last even-row-color">
 <div class="block">Injection-safe template for Cloud Spanner (requires <em>mug-spanner</em> artifact)</div>
 </div>
-<div class="col-first even-row-color"><a href="#com.google.mu.util">com.google.mu.util</a></div>
-<div class="col-last even-row-color">
+<div class="col-first odd-row-color"><a href="#com.google.mu.util">com.google.mu.util</a></div>
+<div class="col-last odd-row-color">
 <div class="block">StringFormat, Substring, Optionals and more...</div>
+</div>
+<div class="col-first even-row-color"><a href="#com.google.mu.util.graph">com.google.mu.util.graph</a></div>
+<div class="col-last even-row-color">
+<div class="block">Stream-based incremental graph algorithms
+<br></div>
+</div>
+<div class="col-first odd-row-color"><a href="#com.google.mu.util.stream">com.google.mu.util.stream</a></div>
+<div class="col-last odd-row-color">
+<div class="block">BiStream, BiCollector, MoreStreams, MoreCollectors etc.</div>
 </div>
 </div>
 <section class="package-uses">
 <ul class="block-list">
+<li>
+<section class="detail" id="com.google.common.labs.email">
+<div class="caption"><span>Classes in <a href="package-summary.html">com.google.mu.annotations</a> used by <a href="../../common/labs/email/package-summary.html">com.google.common.labs.email</a></span></div>
+<div class="summary-table two-column-summary">
+<div class="table-header col-first">Class</div>
+<div class="table-header col-last">Description</div>
+<div class="col-first even-row-color"><a href="class-use/ImmutableInstance.html#com.google.common.labs.email">ImmutableInstance</a></div>
+<div class="col-last even-row-color">
+<div class="block">Marks a value as shallow immutable, so it can be shared across threads without a defensive copy.</div>
+</div>
+</div>
+</section>
+</li>
 <li>
 <section class="detail" id="com.google.common.labs.regex">
 <div class="caption"><span>Classes in <a href="package-summary.html">com.google.mu.annotations</a> used by <a href="../../common/labs/regex/package-summary.html">com.google.common.labs.regex</a></span></div>
 <div class="summary-table two-column-summary">
 <div class="table-header col-first">Class</div>
 <div class="table-header col-last">Description</div>
-<div class="col-first even-row-color"><a href="class-use/ParametersMustMatchByName.html#com.google.common.labs.regex">ParametersMustMatchByName</a></div>
+<div class="col-first even-row-color"><a href="class-use/ImmutableInstance.html#com.google.common.labs.regex">ImmutableInstance</a></div>
 <div class="col-last even-row-color">
+<div class="block">Marks a value as shallow immutable, so it can be shared across threads without a defensive copy.</div>
+</div>
+<div class="col-first odd-row-color"><a href="class-use/ParametersMustMatchByName.html#com.google.common.labs.regex">ParametersMustMatchByName</a></div>
+<div class="col-last odd-row-color">
 <div class="block">Methods and constructors annotated as such will ensure the call sites pass in expressions that
  "look like" matching the parameter names.</div>
 </div>
@@ -119,18 +160,48 @@ loadScripts(document, 'script');</script>
 </section>
 </li>
 <li>
+<section class="detail" id="com.google.mu.collect">
+<div class="caption"><span>Classes in <a href="package-summary.html">com.google.mu.annotations</a> used by <a href="../collect/package-summary.html">com.google.mu.collect</a></span></div>
+<div class="summary-table two-column-summary">
+<div class="table-header col-first">Class</div>
+<div class="table-header col-last">Description</div>
+<div class="col-first even-row-color"><a href="class-use/ImmutableInstance.html#com.google.mu.collect">ImmutableInstance</a></div>
+<div class="col-last even-row-color">
+<div class="block">Marks a value as shallow immutable, so it can be shared across threads without a defensive copy.</div>
+</div>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="com.google.mu.protobuf.util">
+<div class="caption"><span>Classes in <a href="package-summary.html">com.google.mu.annotations</a> used by <a href="../protobuf/util/package-summary.html">com.google.mu.protobuf.util</a></span></div>
+<div class="summary-table two-column-summary">
+<div class="table-header col-first">Class</div>
+<div class="table-header col-last">Description</div>
+<div class="col-first even-row-color"><a href="class-use/ImmutableInstance.html#com.google.mu.protobuf.util">ImmutableInstance</a></div>
+<div class="col-last even-row-color">
+<div class="block">Marks a value as shallow immutable, so it can be shared across threads without a defensive copy.</div>
+</div>
+</div>
+</section>
+</li>
+<li>
 <section class="detail" id="com.google.mu.safesql">
 <div class="caption"><span>Classes in <a href="package-summary.html">com.google.mu.annotations</a> used by <a href="../safesql/package-summary.html">com.google.mu.safesql</a></span></div>
 <div class="summary-table two-column-summary">
 <div class="table-header col-first">Class</div>
 <div class="table-header col-last">Description</div>
-<div class="col-first even-row-color"><a href="class-use/TemplateFormatMethod.html#com.google.mu.safesql">TemplateFormatMethod</a></div>
+<div class="col-first even-row-color"><a href="class-use/ImmutableInstance.html#com.google.mu.safesql">ImmutableInstance</a></div>
 <div class="col-last even-row-color">
+<div class="block">Marks a value as shallow immutable, so it can be shared across threads without a defensive copy.</div>
+</div>
+<div class="col-first odd-row-color"><a href="class-use/TemplateFormatMethod.html#com.google.mu.safesql">TemplateFormatMethod</a></div>
+<div class="col-last odd-row-color">
 <div class="block">Annotates a method that uses a template string and fills the "{placeholder}"s in the template
  with arguments.</div>
 </div>
-<div class="col-first odd-row-color"><a href="class-use/TemplateString.html#com.google.mu.safesql">TemplateString</a></div>
-<div class="col-last odd-row-color">
+<div class="col-first even-row-color"><a href="class-use/TemplateString.html#com.google.mu.safesql">TemplateString</a></div>
+<div class="col-last even-row-color">
 <div class="block">Used to annotate the template string parameter of a <code>@TemplateFormatMethod</code> method.</div>
 </div>
 </div>
@@ -166,14 +237,44 @@ loadScripts(document, 'script');</script>
 <div class="summary-table two-column-summary">
 <div class="table-header col-first">Class</div>
 <div class="table-header col-last">Description</div>
-<div class="col-first even-row-color"><a href="class-use/TemplateFormatMethod.html#com.google.mu.util">TemplateFormatMethod</a></div>
+<div class="col-first even-row-color"><a href="class-use/ImmutableInstance.html#com.google.mu.util">ImmutableInstance</a></div>
 <div class="col-last even-row-color">
+<div class="block">Marks a value as shallow immutable, so it can be shared across threads without a defensive copy.</div>
+</div>
+<div class="col-first odd-row-color"><a href="class-use/TemplateFormatMethod.html#com.google.mu.util">TemplateFormatMethod</a></div>
+<div class="col-last odd-row-color">
 <div class="block">Annotates a method that uses a template string and fills the "{placeholder}"s in the template
  with arguments.</div>
 </div>
-<div class="col-first odd-row-color"><a href="class-use/TemplateString.html#com.google.mu.util">TemplateString</a></div>
-<div class="col-last odd-row-color">
+<div class="col-first even-row-color"><a href="class-use/TemplateString.html#com.google.mu.util">TemplateString</a></div>
+<div class="col-last even-row-color">
 <div class="block">Used to annotate the template string parameter of a <code>@TemplateFormatMethod</code> method.</div>
+</div>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="com.google.mu.util.graph">
+<div class="caption"><span>Classes in <a href="package-summary.html">com.google.mu.annotations</a> used by <a href="../util/graph/package-summary.html">com.google.mu.util.graph</a></span></div>
+<div class="summary-table two-column-summary">
+<div class="table-header col-first">Class</div>
+<div class="table-header col-last">Description</div>
+<div class="col-first even-row-color"><a href="class-use/ImmutableInstance.html#com.google.mu.util.graph">ImmutableInstance</a></div>
+<div class="col-last even-row-color">
+<div class="block">Marks a value as shallow immutable, so it can be shared across threads without a defensive copy.</div>
+</div>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="com.google.mu.util.stream">
+<div class="caption"><span>Classes in <a href="package-summary.html">com.google.mu.annotations</a> used by <a href="../util/stream/package-summary.html">com.google.mu.util.stream</a></span></div>
+<div class="summary-table two-column-summary">
+<div class="table-header col-first">Class</div>
+<div class="table-header col-last">Description</div>
+<div class="col-first even-row-color"><a href="class-use/ImmutableInstance.html#com.google.mu.util.stream">ImmutableInstance</a></div>
+<div class="col-last even-row-color">
+<div class="block">Marks a value as shallow immutable, so it can be shared across threads without a defensive copy.</div>
 </div>
 </div>
 </section>
