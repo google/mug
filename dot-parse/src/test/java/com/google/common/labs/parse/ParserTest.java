@@ -34,6 +34,7 @@ import static java.util.stream.Collectors.toList;
 import static java.util.stream.IntStream.range;
 import static java.util.stream.Stream.concat;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assume.assumeTrue;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableListMultimap;
@@ -7546,6 +7547,23 @@ public class ParserTest {
     assertThat(thrown.getSourceIndex()).isAtLeast(40_000);
   }
 
+  @Test public void define_linearPrefixDoesNotDiluteExponentialBacktracking() {
+    Rule<String> prefix = new Rule<>();
+    prefix.definedAs(digits());
+    Parser<String> expr = define(
+        body -> anyOf(
+            body.between("(", ")").followedBy("."),
+            body.between("(", ")"),
+            digits()));
+    Parser<String> parser = prefix.followedBy(";").then(expr);
+
+    // The prefix is scanned only once, so it shouldn't widen the backtracking span.
+    String input = "1".repeat(100) + ";" + "(".repeat(11) + "1" + ")".repeat(11);
+    ParseException thrown = assertThrows(ParseException.class, () -> parser.parse(input));
+    assertThat(thrown).hasMessageThat().startsWith("at 1:113: excessive backtracking detected");
+    assertThat(thrown.getSourceIndex()).isEqualTo(112);
+  }
+
   @Test(timeout = 2000)
   public void define_alternatingIndicesExponentialBacktracking_failsFast() {
     Parser<String> parser = define(
@@ -7617,7 +7635,7 @@ public class ParserTest {
     assertThat(thrown).hasMessageThat().contains("at 1:");
     assertThat(thrown).hasMessageThat().contains("excessive backtracking");
     assertThat(thrown.getSourceIndex()).isAtLeast(1);
-    assertThat(thrown.getSourceIndex()).isAtMost(50);
+    assertThat(thrown.getSourceIndex()).isAtMost(100);
   }
 
   @Test(timeout = 2000)
@@ -7631,8 +7649,26 @@ public class ParserTest {
               digits());
         });
 
-    // 9 levels of unfactored prefix => 2^9 = 512 visits per sibling (> 100 per-index cap).
+    // 9 levels of unfactored prefix => each sibling is rescanned 2^9 = 512 times.
     String input = "(".repeat(9) + "1,".repeat(999) + "1" + ")".repeat(9);
+    ParseException thrown = assertThrows(ParseException.class, () -> parser.parse(input));
+    assertThat(thrown).hasMessageThat().contains("at 1:");
+    assertThat(thrown).hasMessageThat().contains("excessive backtracking");
+  }
+
+  @Test(timeout = 2000)
+  public void define_wideExponentialBacktracking_thousandsOfSiblings_failsFast() {
+    Parser<String> parser = define(
+        body -> {
+          Parser<String> siblings = body.atLeastOnceDelimitedBy(",", joining(","));
+          return anyOf(
+              siblings.between("(", ")").followedBy("."),
+              siblings.between("(", ")"),
+              digits());
+        });
+
+    // Same as above, with more siblings to rescan in each pass.
+    String input = "(".repeat(9) + "1,".repeat(5999) + "1" + ")".repeat(9);
     ParseException thrown = assertThrows(ParseException.class, () -> parser.parse(input));
     assertThat(thrown).hasMessageThat().contains("at 1:");
     assertThat(thrown).hasMessageThat().contains("excessive backtracking");
@@ -7651,8 +7687,7 @@ public class ParserTest {
     // Deep linear nesting still works up to maxRecursionDepth.
     assertThat(parser.parse("(".repeat(400) + "1" + ").".repeat(400))).isEqualTo("1");
 
-    // 9 levels with 1,000 siblings (~412 post-budget visits/index) still trips the 100-visit cap
-    // even though maxRecursionDepth is 500.
+    // Raising maxRecursionDepth doesn't raise the rescan limit.
     String input = "(".repeat(9) + "1,".repeat(999) + "1" + ")".repeat(9);
     ParseException thrown = assertThrows(ParseException.class, () -> parser.parse(input));
     assertThat(thrown).hasMessageThat().contains("at 1:");
@@ -7660,59 +7695,143 @@ public class ParserTest {
   }
 
   @Test(timeout = 2000)
-  public void define_repeatedNearLimitBacktrackingChunks_tripsTokenBucket() {
-    Parser<String> expr = define(
-        body -> anyOf(
-            body.between("(", ")").followedBy("."),
-            body.between("(", ")"),
-            digits()));
-    Parser<List<String>> list = expr.atLeastOnceDelimitedBy(",");
-
-    // Depth 15 makes 2^16 - 2 = 65,534 Rule entries (< 100K budget), so a single chunk succeeds.
-    String chunk = "(".repeat(15) + "1" + ")".repeat(15);
-    assertThat(expr.parse(chunk)).isEqualTo("1");
-
-    // Two back-to-back chunks advance by only 32 chars (+3,200 refill), so the second chunk trips.
-    ParseException thrown = assertThrows(ParseException.class, () -> list.parse(chunk + "," + chunk));
-    assertThat(thrown).hasMessageThat().contains("at 1:");
-    assertThat(thrown).hasMessageThat().contains("excessive backtracking");
-    assertThat(thrown.getSourceIndex()).isAtLeast(chunk.length() + 1);
-  }
-
-  @Test(timeout = 2000)
-  public void parseToStream_backtrackingBudgetResetForEachRecord() {
-    Parser<String> expr = define(
-        body -> anyOf(
-            body.between("(", ")").followedBy("."),
-            body.between("(", ")"),
-            digits()));
-
-    // Each record makes 65,534 Rule entries, within the budget of an independent parse() call.
-    String record = "(".repeat(15) + "1" + ")".repeat(15) + ";";
-    assertThat(expr.followedBy(";").parseToStream(record.repeat(3)))
-        .containsExactly("1", "1", "1")
-        .inOrder();
-    assertThat(expr.followedBy(";").parseToStream(new StringReader(record.repeat(3))))
-        .containsExactly("1", "1", "1")
-        .inOrder();
-  }
-
-  @Test(timeout = 2000)
-  public void parseToStream_backtrackingProgressResetForEachRecord() {
+  public void parseToStream_backtrackingFuseResetForEachRecord() {
     Parser<String> item = define(
         body -> anyOf(
             body.between("(", ")").followedBy("."),
             body.between("(", ")"),
             digits()));
-    Parser<String> record =
-        anyOf(item.atLeastOnceDelimitedBy(";").followedBy("!").map(List::getLast), item)
-            .followedBy(";");
+    Parser<Integer> record = item.atLeastOnceDelimitedBy(",").map(List::size).followedBy(";");
 
-    // The first record looks ahead through the whole input before falling back to a single item.
-    // The second record should get the same credit for looking ahead as an independent parse().
-    String nested = "(".repeat(8) + "1" + ")".repeat(8);
-    String input = "(1);" + nested + ";" + "(1);".repeat(60_000);
-    assertThat(record.parseToStream(input).limit(2)).containsExactly("1", "1").inOrder();
+    // If the 100K chars of the first record were carried over, the rescanning in the second
+    // record would be dwarfed by it.
+    String nested = "(".repeat(12) + "1" + ")".repeat(12);
+    String input = "(1),".repeat(24_999) + "(1);" + nested + ";";
+    assertThat(record.parseToStream(input).findFirst()).hasValue(25_000);
+    ParseException thrown =
+        assertThrows(ParseException.class, () -> record.parseToStream(input).toList());
+    assertThat(thrown).hasMessageThat().contains("excessive backtracking detected");
+    assertThat(thrown.getSourceIndex()).isAtLeast(100_000);
+  }
+
+  @Test public void define_shallowExponentialBacktracking_tolerated() {
+    Parser<String> parser = define(
+        body -> anyOf(
+            body.between("(", ")").followedBy("."),
+            body.between("(", ")"),
+            digits()));
+
+    // Fewer than 5,000 characters are rescanned in total.
+    String input = "(".repeat(10) + "1" + ")".repeat(10);
+    assertThat(parser.parse(input)).isEqualTo("1");
+  }
+
+  @Test public void define_moderateExponentialBacktracking_detected() {
+    Parser<String> parser = define(
+        body -> anyOf(
+            body.between("(", ")").followedBy("."),
+            body.between("(", ")"),
+            digits()));
+
+    // One more level than define_shallowExponentialBacktracking_tolerated() doubles the rescanning.
+    String input = "(".repeat(11) + "1" + ")".repeat(11);
+    ParseException thrown = assertThrows(ParseException.class, () -> parser.parse(input));
+    assertThat(thrown).hasMessageThat()
+        .startsWith("at 1:12: excessive backtracking detected while parsing one of [digits, (]:");
+    assertThat(thrown.getSourceIndex()).isEqualTo(11);
+  }
+
+  @Test(timeout = 2000)
+  public void define_layeredAlternativesWithoutCommonPrefixFactored_failsFast() {
+    Parser<String> parser = define(
+        self -> {
+          Parser<String> level = anyOf(digits(), self.between("(", ")"));
+          for (int i = 0; i < 10; i++) {
+            Parser<String> next = level;
+            level = anyOf(next.followedBy("op" + i), next);
+          }
+          return level;
+        });
+
+    // Each of the 10 layers parses the same operand twice, always entering the rule at the same
+    // index. The rescanning is only visible from where the rule's matches end.
+    ParseException thrown = assertThrows(ParseException.class, () -> parser.parse("((1))"));
+    assertThat(thrown).hasMessageThat()
+        .startsWith("at 1:4: excessive backtracking detected while parsing one of [digits, (]:");
+    assertThat(thrown.getSourceIndex()).isEqualTo(3);
+  }
+
+  @Test public void rule_manyAlternativesSharingRulePrefix_shortInput_notExcessiveBacktracking() {
+    Rule<String> atom = new Rule<>();
+    atom.definedAs(string("a").or(atom.between("(", ")")));
+    Parser<String> suffixed =
+        range(0, 149).mapToObj(i -> atom.followedBy(":" + i + ";")).collect(or());
+    Parser<String> parser = suffixed.or(atom).atLeastOnce(joining());
+
+    // Each character is rescanned 149 times, but that's fewer than 5,000 characters in total.
+    String input = "a".repeat(19);
+    assertThat(parser.parse(input)).isEqualTo(input);
+  }
+
+  @Test public void rule_manyAlternativesAfterFailedBranch_notExcessiveBacktracking() {
+    String input = "a".repeat(19);
+    Rule<String> whole = new Rule<>();
+    whole.definedAs(string(input));
+    Rule<String> atom = new Rule<>();
+    atom.definedAs(string("a").or(atom.between("(", ")")));
+    Parser<String> suffixed =
+        range(0, 149).mapToObj(i -> atom.followedBy(":" + i + ";")).collect(or());
+    Parser<String> fallback = suffixed.or(atom).atLeastOnce(joining());
+
+    // Same as above: a failed branch that has scanned ahead doesn't change the outcome.
+    assertThat(whole.followedBy("!").or(fallback).parse(input)).isEqualTo(input);
+  }
+
+  @Test(timeout = 2000)
+  public void rule_manyAlternativesSharingRulePrefix_longInput_excessiveBacktracking() {
+    Rule<String> atom = new Rule<>();
+    atom.definedAs(string("a").or(atom.between("(", ")")));
+    Parser<String> suffixed =
+        range(0, 400).mapToObj(i -> atom.followedBy(":" + i + ";")).collect(or());
+    Parser<String> parser = suffixed.or(atom).atLeastOnce(joining());
+
+    // Each character is rescanned 400 times: more than 100 times and more than 5,000 in total.
+    String input = "a".repeat(2000);
+    ParseException thrown = assertThrows(ParseException.class, () -> parser.parse(input));
+    assertThat(thrown).hasMessageThat()
+        .startsWith("at 1:14: excessive backtracking detected while parsing one of [a, (]:");
+    assertThat(thrown.getSourceIndex()).isEqualTo(13);
+  }
+
+  @Test public void anyOf_matchExtendingBeyondHighWatermark_onlyRescansOverlap() {
+    String input = "a".repeat(100);
+    Rule<String> half = new Rule<>();
+    half.definedAs(string(input.substring(0, 50)));
+    Rule<String> whole = new Rule<>();
+    whole.definedAs(string(input));
+    Parser<String> suffixed =
+        range(0, 99).mapToObj(i -> whole.followedBy(":" + i + ";")).collect(or());
+    Parser<String> parser = anyOf(half.followedBy("!"), half.followedBy("?"), suffixed, whole);
+
+    // The second half-match and the first whole match each rescan 50 characters.
+    // With 99 more full rescans, that's exactly 100 rescans of the input.
+    assertThat(parser.parse(input)).isEqualTo(input);
+  }
+
+  @Test(timeout = 2000)
+  public void anyOf_manyAlternativesRescanningLongPrefix_excessiveBacktracking() {
+    Parser<String> item = define(body -> body.between("(", ")").or(digits()));
+    Parser<String> doc = item.atLeastOnceDelimitedBy(",", joining());
+    Parser<String> suffixed =
+        range(0, 100).mapToObj(i -> doc.followedBy(":" + i + ";")).collect(or());
+
+    // The document can be rescanned 100 times, but not 101 times.
+    String input = "(1),".repeat(199) + "(1)";
+    assertThat(suffixed.or(doc).parse(input)).isEqualTo("1".repeat(200));
+    Parser<String> oneMore = anyOf(suffixed, doc.followedBy("!"), doc);
+    ParseException thrown = assertThrows(ParseException.class, () -> oneMore.parse(input));
+    assertThat(thrown).hasMessageThat().startsWith("at 1:3: excessive backtracking detected");
+    assertThat(thrown.getSourceIndex()).isEqualTo(2);
   }
 
   @Test(timeout = 2000)
@@ -10521,6 +10640,8 @@ public class ParserTest {
   }
 
   @Test public void fail_returnsErrorWithStackTraceAndSuppression() {
+    // Stack trace and suppression are only enabled with assertions enabled.
+    assumeTrue(ParserTest.class.desiredAssertionStatus());
     Error error = Parser.fail("test error");
     assertThat(error.getMessage()).isEqualTo("test error");
     assertThat(error.getStackTrace()).isNotEmpty();

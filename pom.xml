@@ -15,6 +15,13 @@
     <maven.javadoc.failOnError>false</maven.javadoc.failOnError>
     <error_prone.version>2.40.0</error_prone.version>
     <error_prone_annotations.version>2.40.0</error_prone_annotations.version>
+    <!--
+      mug-errorprone depends on mug, mug-guava and dot-parse, so these modules must be checked by a
+      released version. Bump it after each release. To check them with the current source instead:
+        mvn install -DskipTests
+        mvn clean test -Dmug_errorprone.released.version={current snapshot version}
+    -->
+    <mug_errorprone.released.version>11.1</mug_errorprone.released.version>
     <maven_compiler_plugin.version>3.14.0</maven_compiler_plugin.version>
     <maven.compiler.source>8</maven.compiler.source>
     <maven.compiler.target>8</maven.compiler.target>

@@ -20,6 +20,7 @@ import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
 import com.google.errorprone.annotations.concurrent.LazyInit;
+import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.collect.ImmutableBitSet;
 import java.util.List;
 import java.util.Set;
@@ -27,7 +28,7 @@ import java.util.stream.Stream;
 
 /** Implements {@link Parser#anyOf}. */
 final class OrParser<T> extends Parser<T> {
-  private final List<Parser<T>> parsers;
+  @ImmutableInstance private final List<Parser<T>> parsers;
   // Built on the 2nd invocation, so allocate-run-discard parsers never pay for it.
   @LazyInit private volatile PrefixPruneTree<Parser<T>> prefixPruneTree;
   @LazyInit private boolean used;

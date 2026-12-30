@@ -2593,7 +2593,7 @@ public abstract non-sealed class Parser<T> implements Production<T> {
    *
    * <p>To guard against exponential backtracking caused by unfactored common prefixes in recursive
    * grammars, rules also track backtracking per parse operation and throw {@link ParseException}
-   * when excessive repeated backtracking is detected at an input position.
+   * when the input has been rescanned excessively.
    */
   @ThreadSafe
   public static final class Rule<T> extends Parser<T> {
@@ -2643,16 +2643,16 @@ public abstract non-sealed class Parser<T> implements Production<T> {
                   "at %s: max recursion depth (%s) exceeded:%s",
                   input.sourcePosition(start), maxRecursionDepth, new Snippet(input, start)));
         }
-        if (input.backtrackingFuse.blowsAt(start)) {
-          throw new ParseException(
-              start,
-              String.format(
-                  "at %s: excessive backtracking detected while parsing %s:%s"
-                      + "\nConsider factoring out common prefixes in anyOf()/or().",
-                  input.sourcePosition(start), p,
-                  new Snippet(input, start).toString().stripTrailing()));
-        }
-        return p.skipAndMatch(preskipper, innerSkipper, input, start, context);
+        checkBacktracking(input, start);
+        MatchResult<T> result = p.skipAndMatch(preskipper, innerSkipper, input, start, context);
+        // Alternatives retrying from the same start index are only visible from where they end.
+        checkBacktracking(
+            input,
+            switch (result) {
+              case MatchResult.Success<T> success -> success.tail();
+              case MatchResult.Failure<T> failure -> failure.at();
+            });
+        return result;
       } finally {
         --input.nestingLevel;
       }
@@ -2674,6 +2674,18 @@ public abstract non-sealed class Parser<T> implements Production<T> {
 
     @Override Set<String> getExpectedSymbols() {
       return ref.get().getExpectedSymbols();
+    }
+
+    private void checkBacktracking(CharInput input, int index) {
+      if (input.backtrackingFuse.blowsAt(index)) {
+        throw new ParseException(
+            index,
+            String.format(
+                "at %s: excessive backtracking detected while parsing %s:%s"
+                    + "\nConsider factoring out common prefixes in anyOf()/or().",
+                input.sourcePosition(index), this,
+                new Snippet(input, index).toString().stripTrailing()));
+      }
     }
   }
 
@@ -2732,16 +2744,20 @@ public abstract non-sealed class Parser<T> implements Production<T> {
     if (symbols.size() == 1) {
       return "<" + symbols.iterator().next() + ">";
     }
-    Comparator<String> friendlyOrder = comparing((String s) -> {
-      if (s.equals("EOF")) return 5;
-      char c = s.charAt(0);
-      if (isLowerCase(c)) return 1;
-      if (isUpperCase(c)) return 2;
-      if (isDigit(c)) return 3;
-      return 4;
-    });
+    enum Category {
+      LOWERCASE, UPPERCASE, DIGIT, OTHER, EOF;
+
+      static Category categorize(String s) {
+        if (s.equals("EOF")) return EOF;
+        char c = s.charAt(0);
+        if (isLowerCase(c)) return LOWERCASE;
+        if (isUpperCase(c)) return UPPERCASE;
+        if (isDigit(c)) return DIGIT;
+        return OTHER;
+      }
+    }
     return symbols.stream()
-        .sorted(friendlyOrder.thenComparing(naturalOrder()))
+        .sorted(comparing(Category::categorize).thenComparing(naturalOrder()))
         .map(s -> s.equals(",") ? "comma (,)" : s)
         .collect(Joiner.on(", ").between("one of [", "]"));
   }

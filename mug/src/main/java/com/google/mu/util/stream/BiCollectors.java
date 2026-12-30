@@ -113,7 +113,8 @@ public final class BiCollectors {
     return new BiCollector<K, V, Map<K, V>>() {
       @Override public <E> Collector<E, ?, Map<K, V>> collectorOf(
           Function<E, K> toKey, Function<E, V> toValue) {
-        return Collectors.toMap(toKey, toValue, valueMerger);
+        return Collectors.collectingAndThen(
+            Collectors.toMap(toKey, toValue, valueMerger), Collections::unmodifiableMap);
       }
     };
   }

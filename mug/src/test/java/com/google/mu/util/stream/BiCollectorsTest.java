@@ -58,6 +58,12 @@ public class BiCollectorsTest {
         .inOrder();
   }
 
+  @Test public void testToMap_mergedMapIsUnmodifiable() {
+    Map<String, Integer> map = BiStream.of("a", 1, "a", 2).collect(toMap(Integer::sum));
+    assertThat(map).containsExactly("a", 3);
+    assertThrows(UnsupportedOperationException.class, map::clear);
+  }
+
   @Test public void testToMap_valuesCollected() {
     ImmutableList<Town> towns =
         ImmutableList.of(new Town("WA", 100), new Town("WA", 50), new Town("IL", 200));

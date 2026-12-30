@@ -22,6 +22,7 @@ import static java.lang.Math.min;
 import static java.util.Collections.unmodifiableSet;
 
 import com.google.errorprone.annotations.FormatMethod;
+import com.google.mu.annotations.ImmutableInstance;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -86,6 +87,7 @@ class Utils {
    * <p>If any prefix is empty ({@code ""}), returns {@code Set.of("")} because an empty prefix
    * matches any input and subsumes all other prefixes.
    */
+  @ImmutableInstance
   static Set<String> toPrefixFreeSet(Stream<String> prefixes) {
     List<String> result = new ArrayList<>();
     for (String prefix : iterateOnce(prefixes.sorted())) {

@@ -33,6 +33,7 @@ import com.google.cloud.bigquery.TableResult;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import com.google.errorprone.annotations.CompileTimeConstant;
 import com.google.errorprone.annotations.Immutable;
+import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.annotations.TemplateFormatMethod;
 import com.google.mu.annotations.TemplateString;
 import com.google.mu.util.StringFormat;
@@ -98,9 +99,11 @@ public final class ParameterizedQuery {
   private final String query;
 
   @SuppressWarnings("Immutable")
+  @ImmutableInstance
   private final Map<String, QueryParameterValue> parameters;
 
   @SuppressWarnings("Immutable")
+  @ImmutableInstance
   private final Map<String, Object> originalValues;
 
   private ParameterizedQuery(

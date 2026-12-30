@@ -34,15 +34,18 @@ import java.util.Optional;
 import java.util.Set;
 
 import com.google.errorprone.annotations.CheckReturnValue;
+import com.google.mu.annotations.ImmutableInstance;
 
 @CheckReturnValue
 final class JavaBeanMapper<T> extends ResultMapper<T> {
   private final Class<T> beanClass;
   private final Constructor<T> defaultConstructor;
-  private final Map<String, Populator> setters;
+  @ImmutableInstance private final Map<String, Populator> setters;
 
   private JavaBeanMapper(
-      Class<T> beanClass, Constructor<T> defaultConstructor, Map<String, Populator> setters) {
+      Class<T> beanClass,
+      Constructor<T> defaultConstructor,
+      @ImmutableInstance Map<String, Populator> setters) {
     this.beanClass = beanClass;
     this.defaultConstructor = defaultConstructor;
     this.setters = setters;
@@ -59,7 +62,7 @@ final class JavaBeanMapper<T> extends ResultMapper<T> {
           })
           .mapValues(Populator::of)
           .toMap();
-      Map<String, Populator> populators = biStream(stream(beanClass.getFields()))
+      @ImmutableInstance Map<String, Populator> populators = biStream(stream(beanClass.getFields()))
           .skipValuesIf(field -> Modifier.isStatic(field.getModifiers()))
           .skipValuesIf(field -> Modifier.isFinal(field.getModifiers()))
           .mapKeys(field -> {

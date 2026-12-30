@@ -40,6 +40,7 @@ import com.google.errorprone.annotations.FormatMethod;
 import com.google.errorprone.annotations.FormatString;
 import com.google.errorprone.annotations.Immutable;
 import com.google.errorprone.annotations.concurrent.LazyInit;
+import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.util.CharPredicate;
 import com.google.mu.util.StringFormat;
 import com.google.mu.util.Substring;
@@ -451,6 +452,8 @@ public final class EmailAddress {
    *
    * @throws Parser.ParseException if {@code addressList} is invalid
    */
+  @ImmutableInstance
+  @SuppressWarnings("ImmutableInstanceCheck") // ADDRESS_LIST collects with toUnmodifiableList()
   public static List<EmailAddress> parseAddressList(String addressList) {
     return ADDRESS_LIST.parseSkipping(SAFE_WHITESPACE, addressList);
   }
@@ -472,6 +475,7 @@ public final class EmailAddress {
    *
    * @since 10.3
    */
+  @ImmutableInstance
   public static List<EmailAddress> parseAddressList(
       String addressList, Consumer<? super String> ifInvalid) {
     requireNonNull(ifInvalid);
@@ -484,7 +488,9 @@ public final class EmailAddress {
         ifInvalid.accept(s);
       }
     }
-    return unmodifiableList(result);
+    @SuppressWarnings("ImmutableInstanceCheck") // result is never shared
+    @ImmutableInstance List<EmailAddress> addresses = unmodifiableList(result);
+    return addresses;
   }
 
   @Override public boolean equals(Object obj) {

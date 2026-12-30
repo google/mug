@@ -41,6 +41,7 @@ import org.junit.runners.JUnit4;
 
 import com.google.common.collect.ImmutableSet;
 import com.google.common.hash.Hashing;
+import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.util.StringFormat;
 
 @RunWith(JUnit4.class)
@@ -128,6 +129,17 @@ public class SafeSqlDbTest extends DataSourceBasedDBTestCase {
         .containsExactly("foo");
     assertThat(queryColumn(SafeSql.of("select title from ITEMS where id = {id}", 2), "title"))
         .containsExactly("bar");
+  }
+
+  @Test public void query_returnsImmutableInstance() throws Exception {
+    assertThat(
+            SafeSql.of("insert into ITEMS(id, title) VALUES({id}, {title})", testId(), "foo")
+                .update(connection()))
+        .isEqualTo(1);
+    @ImmutableInstance List<String> titles =
+        SafeSql.of("select title from ITEMS where id = {id}", testId())
+            .query(connection(), String.class);
+    assertThat(titles).containsExactly("foo");
   }
 
   @Test public void queryLazily() throws Exception {

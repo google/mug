@@ -8,6 +8,8 @@ import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 
+import com.google.mu.annotations.ImmutableInstance;
+
 /**
  * Represents two unrelated or loosely-related things of type {@code A} and {@code B}.
  *
@@ -155,6 +157,8 @@ public interface Both<A, B> {
    *
    * @since 6.5
    */
+  @ImmutableInstance
+  @SuppressWarnings("ImmutableInstanceCheck") // a SimpleImmutableEntry
   default Map.Entry<A, B> toEntry() {
     return andThen(AbstractMap.SimpleImmutableEntry::new);
   }

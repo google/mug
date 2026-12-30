@@ -58,6 +58,7 @@ import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.collect.PrefixSearchTable;
 import com.google.mu.util.BiOptional;
 import com.google.mu.util.CharPredicate;
@@ -655,6 +656,7 @@ public final class DateTimeFormats {
         inferDateTimePattern(example, forExample(example)), m -> m.skip(1, 1).toString());
   }
 
+  @ImmutableInstance
   static Set<String> zoneNameAbbreviations() {
     return Token.ZONE_NAME.names;
   }
@@ -959,7 +961,7 @@ public final class DateTimeFormats {
     static final Map<String, Token> ALL =
         biStream(Arrays.stream(Token.values())).flatMapKeys(token -> token.names.stream()).toMap();
 
-    private final Set<String> names;
+    @ImmutableInstance private final Set<String> names;
     final Locale locale;
 
     private Token(String... names) {

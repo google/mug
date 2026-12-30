@@ -26,6 +26,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.function.CheckedBiConsumer;
 import com.google.mu.function.CheckedConsumer;
 import com.google.mu.function.CheckedDoubleConsumer;
@@ -91,6 +92,7 @@ public final class Optionals {
    *
    * @since 6.1
    */
+  @ImmutableInstance
   public static <T> Set<T> asSet(Optional<? extends T> optional) {
     return optional.isPresent() ? Collections.singleton(optional.get()) : Collections.emptySet();
   }

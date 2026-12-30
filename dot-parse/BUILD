@@ -12,6 +12,17 @@ java_library(
     ],
 )
 
+java_library(
+    name = "regex",
+    srcs = glob(["src/main/java/com/google/common/labs/regex/*.java"]),
+    visibility = ["//visibility:public"],
+    deps = [
+        ":parse",
+        "//mug:base",
+        "@maven//:com_google_errorprone_error_prone_annotations",
+    ],
+)
+
 junit_tests(
     name = "AllTests",
     srcs = glob(["src/test/java/**/*Test.java"]),

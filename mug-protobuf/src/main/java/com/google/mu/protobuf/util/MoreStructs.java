@@ -23,6 +23,7 @@ import java.util.stream.Collector;
 
 import com.google.common.collect.Maps;
 import com.google.errorprone.annotations.CheckReturnValue;
+import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.util.stream.BiCollector;
 import com.google.protobuf.ListValue;
 import com.google.protobuf.Struct;
@@ -151,6 +152,8 @@ public final class MoreStructs {
    *
    * @since 5.9
    */
+  @ImmutableInstance
+  @SuppressWarnings("ImmutableInstanceCheck") // an unmodifiable view of an immutable message
   public static Map<String, Object> asMap(Struct struct) {
     return Maps.transformValues(struct.getFieldsMap(), MoreValues::fromValue);
   }

@@ -3,6 +3,7 @@ package com.google.mu.errorprone.regex;
 import static java.util.Objects.requireNonNull;
 
 import com.google.common.labs.regex.RegexPattern;
+import com.google.mu.annotations.ImmutableInstance;
 import com.google.mu.annotations.ParametersMustMatchByName;
 import java.util.List;
 
@@ -18,7 +19,7 @@ import java.util.List;
 public class VulnerableRegexException extends IllegalArgumentException {
   private final RegexPattern pattern;
   private final String attackPayload;
-  private final List<Suggestion> suggestions;
+  @ImmutableInstance private final List<Suggestion> suggestions;
 
   VulnerableRegexException(
       String message, RegexPattern pattern, String attackPayload, List<Suggestion> suggestions) {
@@ -48,11 +49,13 @@ public class VulnerableRegexException extends IllegalArgumentException {
    * Returns a list of structured {@link Suggestion}s (e.g. safe regex rewrites, {@code
    * StringFormat}, or parser combinators), if any.
    */
+  @ImmutableInstance
   public List<Suggestion> getSuggestions() {
     return suggestions;
   }
 
   /** Returns the replacement expressions or strings of all suggested alternatives. */
+  @ImmutableInstance
   public List<String> getSuggestedAlternatives() {
     return suggestions.stream().map(Suggestion::replacement).toList();
   }
