@@ -1238,7 +1238,7 @@ abstract class AbstractStringFormat {
     return builder.toString();
   }
 
-  private static int estimatedLength(Object arg) {
+  private static long estimatedLength(Object arg) {
     return arg instanceof CharSequence ? ((CharSequence) arg).length() : 32;
   }
 

@@ -374,15 +374,20 @@ abstract class CharInput {
     /// Moving forward over characters that have been seen before counts as rescanning. The fuse
     /// blows when the characters backtracked over have been rescanned too many times on average.
     boolean blowsAt(int index) {
-      if (index > cursor) { // rescanning forward
-        assert high >= cursor;
-        rescanned += min(high, index) - cursor;
-      } else if (index < cursor) {  // backtracks
-        low = min(low, index);
-      }
-      high = max(high, index);
+      int previous = cursor;
       cursor = index;
-      return rescanned > MIN_RESCANNED_CHARS && rescanned > (long) MAX_RESCANS * (high - low);
+      if (index < previous) {
+        low = min(low, index);
+        return false;
+      }
+      if (previous == high) {
+        high = index;
+        return false;
+      }
+      rescanned += min(high, index) - previous;
+      high = max(high, index);
+      return rescanned > MIN_RESCANNED_CHARS
+          && rescanned > (long) MAX_RESCANS * (high - low);
     }
   }
 }
