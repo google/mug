@@ -1230,8 +1230,13 @@ abstract class AbstractStringFormat {
     for (int i = 0; i < args.length; i++) {
       capacity += fragments[i + 1].length() + estimatedLength(args[i]);
     }
+    // Cap pre-allocation to half the soft max byte[] length (Integer.MAX_VALUE - 8) because UTF-16
+    // uses 2 bytes per char: if an estimate exceeds this, inflating from Latin-1 to UTF-16 (which
+    // preserves old capacity) or running with -XX:-CompactStrings can throw OutOfMemoryError even
+    // when the formatted result would fit. Larger Latin-1 outputs still grow on demand.
+    int maxCapacity = (Integer.MAX_VALUE - 8) / 2;
     StringBuilder builder =
-        new StringBuilder((int) Math.min(capacity, Integer.MAX_VALUE)).append(fragments[0]);
+        new StringBuilder((int) Math.min(capacity, maxCapacity)).append(fragments[0]);
     for (int i = 0; i < args.length; i++) {
       builder.append(args[i]).append(fragments[i + 1]);
     }
@@ -1239,7 +1244,7 @@ abstract class AbstractStringFormat {
   }
 
   private static long estimatedLength(Object arg) {
-    return arg instanceof CharSequence ? ((CharSequence) arg).length() : 32;
+    return arg instanceof String ? ((String) arg).length() : 16;
   }
 
   /** Returns the string format. */

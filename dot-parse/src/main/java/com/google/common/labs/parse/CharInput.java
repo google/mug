@@ -376,14 +376,15 @@ abstract class CharInput {
     boolean blowsAt(int index) {
       int previous = cursor;
       cursor = index;
-      if (index < previous) {
+      if (index < previous) { // backtracking: rescanned is unchanged, window can only widen
         low = min(low, index);
         return false;
       }
-      if (previous == high) {
+      if (previous == high) { // at watermark: no rescanning, window can only widen
         high = index;
         return false;
       }
+      // behind watermark (previous < high): count any forward overlap as rescanning
       rescanned += min(high, index) - previous;
       high = max(high, index);
       return rescanned > MIN_RESCANNED_CHARS
