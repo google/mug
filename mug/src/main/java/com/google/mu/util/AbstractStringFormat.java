@@ -1226,11 +1226,20 @@ abstract class AbstractStringFormat {
    */
   public final String format(Object... args) {
     checkFormatArgs(args);
-    StringBuilder builder = new StringBuilder().append(fragments[0]);
+    long capacity = fragments[0].length();
+    for (int i = 0; i < args.length; i++) {
+      capacity += fragments[i + 1].length() + estimatedLength(args[i]);
+    }
+    StringBuilder builder =
+        new StringBuilder((int) Math.min(capacity, Integer.MAX_VALUE)).append(fragments[0]);
     for (int i = 0; i < args.length; i++) {
       builder.append(args[i]).append(fragments[i + 1]);
     }
     return builder.toString();
+  }
+
+  private static int estimatedLength(Object arg) {
+    return arg instanceof CharSequence ? ((CharSequence) arg).length() : 32;
   }
 
   /** Returns the string format. */
