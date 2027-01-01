@@ -387,8 +387,7 @@ abstract class CharInput {
       // behind watermark (previous < high): count any forward overlap as rescanning
       rescanned += min(high, index) - previous;
       high = max(high, index);
-      return rescanned > MIN_RESCANNED_CHARS
-          && rescanned > (long) MAX_RESCANS * (high - low);
+      return rescanned > MIN_RESCANNED_CHARS && rescanned > (long) MAX_RESCANS * (high - low);
     }
   }
 }
