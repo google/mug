@@ -51,9 +51,9 @@ import java.lang.annotation.Target;
  * <h2>What {@code @ImmutableInstance} means</h2>
  *
  * <ul>
- *   <li><b>Immutable, not read-only.</b> A read-only view such as {@code
+ *   <li><b>Immutable, not just readonly.</b> A readonly view such as {@code
  *       Collections.unmodifiableList(list)} only prevents modification through that reference; its
- *       content still changes if {@code list} is modified elsewhere. An {@code @ImmutableInstance}
+ *       content can still change if {@code list} is modified elsewhere. An {@code @ImmutableInstance}
  *       cannot change through any reference, so it can be shared across threads, preserve
  *       invariants checked at construction (such as non-emptiness or valid indices), and maintain
  *       consistent snapshots without defensive copies.
