@@ -48,24 +48,18 @@ import java.lang.annotation.Target;
  * <p>The {@code mug-errorprone} plugin reports a compilation error if it cannot establish
  * that the instance is immutable.
  *
- * <h2>What "instance" means</h2>
+ * <h2>What {@code @ImmutableInstance} means</h2>
  *
  * <ul>
- *   <li><b>The instance, not its class.</b> {@code List.of("a")} qualifies and {@code new
- *       ArrayList<>()} doesn't, though both are {@code List}s.
- *   <li><b>The instance, not the objects it refers to.</b> The size, order and element references
- *       of an immutable list cannot change, but the elements may be mutable: {@code List.of(new
- *       StringBuilder())} qualifies. A record qualifies only if it is {@code @Immutable}. A method
- *       reference qualifies when it captures no state (such as {@code String::length}) or is bound
- *       to an immutable receiver (such as {@code immutableList::size}); a lambda does not unless
- *       its functional interface is {@code @Immutable}.
- *   <li><b>The instance, not just this reference to it.</b> {@code
- *       Collections.unmodifiableList(list)} doesn't qualify: it can't be modified directly, but its
- *       content changes if {@code list} is modified elsewhere. {@code List.copyOf(list)}, {@code
- *       Collections.unmodifiableList(new ArrayList<>(list))} and {@code
- *       Collections.unmodifiableList(Arrays.asList(a, b))} qualify, because nothing else refers to
- *       what they wrap. {@code Collections.unmodifiableList(Arrays.asList(array))} doesn't: the
- *       list is backed by {@code array}.
+ *   <li><b>Immutable, not just readonly.</b> A readonly view such as {@code
+ *       Collections.unmodifiableList(list)} only prevents modification through that reference; its
+ *       content can still change if {@code list} is modified elsewhere. An {@code @ImmutableInstance}
+ *       cannot change through any reference, so it can be shared across threads, preserve
+ *       invariants checked at construction (such as non-emptiness or valid indices), and maintain
+ *       consistent snapshots without defensive copies.
+ *   <li><b>The instance, not the type.</b> {@code List.of(1, 2, 3)} has type {@code List<Integer>},
+ *       which doesn't guarantee immutability, yet the instance itself is immutable. The immutability
+ *       is shallow: the List's own state won't change, but the state of the contained elements can.
  * </ul>
  *
  * <p>Lambda parameters inherit the contract of the functional interface, even when their types are

@@ -7,6 +7,8 @@ import static com.google.common.truth.Truth8.assertThat;
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.Iterator;
 import java.util.List;
 
@@ -14,6 +16,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import com.google.common.base.CharMatcher;
+import com.google.common.base.Strings;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.testing.ClassSanityTester;
@@ -1906,6 +1909,93 @@ public class StringFormatTest {
     Object[] arr = new Object[] {1, 2};
     assertThat(new StringFormat("{a} + {b}").format(arr)).isEqualTo("1 + 2");
     assertThat(StringFormat.using("{a} + {b}", arr)).isEqualTo("1 + 2");
+  }
+
+  @Test
+  @SuppressWarnings("StringFormatArgsCheck")
+  public void format_varargs_charSequences() {
+    Substring.Match match = Substring.first("world").in("hello world!").get();
+    String longStr = Strings.repeat("abcdefghij", 20);
+    Object[] args =
+        new Object[] {
+          "str",
+          new StringBuilder("sb"),
+          new StringBuffer("sbuf"),
+          match,
+          "",
+          longStr
+        };
+    assertThat(new StringFormat("{a}|{b}|{c}|{d}|{e}|{f}").format(args))
+        .isEqualTo("str|sb|sbuf|world||" + longStr);
+  }
+
+  @Test
+  @SuppressWarnings("StringFormatArgsCheck")
+  public void format_varargs_numbers() {
+    Object[] args =
+        new Object[] {
+          Byte.MIN_VALUE,
+          Short.MAX_VALUE,
+          Integer.MIN_VALUE,
+          Long.MIN_VALUE,
+          Float.NaN,
+          Double.POSITIVE_INFINITY,
+          -0.0d,
+          BigInteger.valueOf(1234567890123456789L),
+          new BigDecimal("12345.6789")
+        };
+    assertThat(new StringFormat("{a},{b},{c},{d},{e},{f},{g},{h},{i}").format(args))
+        .isEqualTo(
+            "-128,32767,-2147483648,-9223372036854775808,NaN,Infinity,-0.0,"
+                + "1234567890123456789,12345.6789");
+  }
+
+  @Test
+  @SuppressWarnings("StringFormatArgsCheck")
+  public void format_varargs_mixedTypesAndNulls() {
+    Object shortObj =
+        new Object() {
+          @Override public String toString() {
+            return "ok";
+          }
+        };
+    Object longObj =
+        new Object() {
+          @Override public String toString() {
+            return Strings.repeat("x", 100);
+          }
+        };
+    Object nullToStringObj =
+        new Object() {
+          @Override public String toString() {
+            return null;
+          }
+        };
+    Object[] args =
+        new Object[] {
+          Boolean.TRUE,
+          Boolean.FALSE,
+          'Z',
+          null,
+          shortObj,
+          longObj,
+          nullToStringObj,
+          "caf\u00e9",
+          "\u4e2d\u6587\ud83d\ude00"
+        };
+    assertThat(new StringFormat("{a},{b},{c},{d},{e},{f},{g},{h},{i}").format(args))
+        .isEqualTo(
+            "true,false,Z,null,ok,"
+                + Strings.repeat("x", 100)
+                + ",null,caf\u00e9,\u4e2d\u6587\ud83d\ude00");
+  }
+
+  @Test
+  @SuppressWarnings("StringFormatArgsCheck")
+  public void format_varargs_nullArray_throwsNullPointerException() {
+    assertThrows(
+        NullPointerException.class,
+        () -> new StringFormat("{a}").format((Object[]) null));
   }
 
   @Test
