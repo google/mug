@@ -695,7 +695,11 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
 
   /// Checks immutability of types (`ImmutableList`) and expressions (`List.of()`).
   private static final class Proof {
+    /// Bounds the recursion through `o instanceof A a && a instanceof B b && ...`.
+    private static final int MAX_BINDINGS_TO_FOLLOW = 20;
+
     private final VisitorState state;
+    private int bindingsFollowed;
 
     Proof(VisitorState state) {
       this.state = state;
@@ -940,7 +944,7 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
     ///   x     => false
     /// ```
     boolean canAssignBindingToImmutable(TreePath pattern) {
-      if (pattern == null) return false;
+      if (pattern == null || ++bindingsFollowed > MAX_BINDINGS_TO_FOLLOW) return false;
       return patternsForMutability(pattern)
           .mapToObj((source, component) -> {
             if (isImmutableType(getType(source.getLeaf()))) return true; // Row is @Immutable
@@ -964,7 +968,7 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
     ///   x     => true
     /// ```
     private boolean canBindingBeMutated(TreePath pattern) {
-      if (pattern == null) return true;
+      if (pattern == null || ++bindingsFollowed > MAX_BINDINGS_TO_FOLLOW) return true;
       return patternsForMutability(pattern)
           .mapToObj((source, component) -> {
             if (component == null) {

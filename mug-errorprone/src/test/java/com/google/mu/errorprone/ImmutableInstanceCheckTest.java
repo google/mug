@@ -71,6 +71,33 @@ public final class ImmutableInstanceCheckTest {
   }
 
   @Test
+  public void longPatternChain_notFollowedBeyondLimit() {
+    StringBuilder source = new StringBuilder();
+    source.append("""
+        import com.google.mu.annotations.ImmutableInstance;
+        class Test {
+          interface A { void clear(); }
+          interface B { void clear(); }
+          void test(@ImmutableInstance Object x0) {
+        """);
+    for (int i = 1; i <= 1000; i++) {
+      source.append(
+          "if (!(x%d instanceof %s x%d)) return;\n".formatted(i - 1, i % 2 == 0 ? "A" : "B", i));
+    }
+    source.append("""
+            @ImmutableInstance Object near = x10;
+            // BUG: Diagnostic contains: must not be modified
+            x10.clear();
+            // BUG: Diagnostic contains: must be immutable
+            @ImmutableInstance Object far = x1000;
+            x1000.clear();
+          }
+        }
+        """);
+    helper.addSourceLines("Test.java", source.toString()).doTest();
+  }
+
+  @Test
   public void immutableTypes() {
     helper.addSourceLines(
             "Test.java",
