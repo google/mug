@@ -620,7 +620,7 @@ For more details, check out [left-recursion.md](./left-recursion.md).
 <dependency>
   <groupId>com.google.mug</groupId>
   <artifactId>dot-parse</artifactId>
-  <version>11.4</version>
+  <version>11.5</version>
 </dependency>
 ```
 

@@ -5,8 +5,6 @@ The `com.google.mu.util.StringFormat` class in Mug and `com.google.mu.safesql.Sa
 If you use bazel, the `mug:format` and `mug-guava:safe_sql` build targets export the plugin out of the box.
 
 For Maven, add the following to your `maven-compiler-plugin` configuration with Error Prone enabled.
-The example uses a locally installed 11.5 snapshot for `@ImmutableInstance`. Release 11.4 does not
-include this check.
 
 ```
 <configuration>
@@ -19,7 +17,7 @@ include this check.
     <path>
       <groupId>com.google.mug</groupId>
       <artifactId>mug-errorprone</artifactId>
-      <version>11.5-SNAPSHOT</version>
+      <version>11.5</version>
     </path>
   </annotationProcessorPaths>
 </configuration>
