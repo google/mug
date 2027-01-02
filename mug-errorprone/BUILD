@@ -82,6 +82,7 @@ junit_tests(
         "@maven//:com_google_guava_guava_testlib",
         "@maven//:com_google_truth_truth",
         "@maven//:org_mockito_mockito_core",
+        "@maven//:org_ow2_asm_asm",
         "@maven//:com_google_testparameterinjector_test_parameter_injector",
         "@maven//:org_junit_jupiter_junit_jupiter_api",
         "@maven//:com_google_truth_extensions_truth_java8_extension",

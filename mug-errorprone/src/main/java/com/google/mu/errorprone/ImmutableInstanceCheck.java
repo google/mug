@@ -170,6 +170,7 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
         && variable.owner instanceof ClassSymbol owner) {
       RecordComponent component = owner.getRecordComponent(variable);
       if (component != null
+          && component.accessor != null
           && (component.accessor.flags() & Flags.GENERATED_MEMBER) != 0
           && !isAnnotated(variable, state)
           && inheritsImmutableReturn(component.accessor, state)) {
@@ -666,6 +667,7 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
     ExpressionTree expression = ASTHelpers.stripParentheses(collector);
     if (!(expression instanceof MethodInvocationTree call)) return expression;
     List<? extends ExpressionTree> args = call.getArguments();
+    if (args.isEmpty()) return expression;
     return switch (qualifiedName(getSymbol(call))) {
       case "com.google.mu.util.stream.MoreCollectors.mapping" ->
           args.size() == 2 ? unwrapCollector(args.get(1)) : expression; // 3rd arg is a finisher
@@ -693,7 +695,11 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
 
   /// Checks immutability of types (`ImmutableList`) and expressions (`List.of()`).
   private static final class Proof {
+    /// Bounds the recursion through `o instanceof A a && a instanceof B b && ...`.
+    private static final int MAX_BINDINGS_TO_FOLLOW = 20;
+
     private final VisitorState state;
+    private int bindingsFollowed;
 
     Proof(VisitorState state) {
       this.state = state;
@@ -938,7 +944,7 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
     ///   x     => false
     /// ```
     boolean canAssignBindingToImmutable(TreePath pattern) {
-      if (pattern == null) return false;
+      if (pattern == null || ++bindingsFollowed > MAX_BINDINGS_TO_FOLLOW) return false;
       return patternsForMutability(pattern)
           .mapToObj((source, component) -> {
             if (isImmutableType(getType(source.getLeaf()))) return true; // Row is @Immutable
@@ -962,7 +968,7 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
     ///   x     => true
     /// ```
     private boolean canBindingBeMutated(TreePath pattern) {
-      if (pattern == null) return true;
+      if (pattern == null || ++bindingsFollowed > MAX_BINDINGS_TO_FOLLOW) return true;
       return patternsForMutability(pattern)
           .mapToObj((source, component) -> {
             if (component == null) {
@@ -984,6 +990,7 @@ public final class ImmutableInstanceCheck extends AbstractBugChecker
               ImmutableInstanceCheck::boundComponent)
           .skipValuesIf(component ->
               component != null
+                  && component.accessor != null
                   && isCollectionAccessor(component.accessor)
                   && !isImmutableReturn(component.accessor, state));
     }

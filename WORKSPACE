@@ -48,6 +48,7 @@ maven_install(
         "com.google.guava:guava:33.4.0-jre",
         "com.google.guava:guava-testlib:33.4.0-jre",
         "org.mockito:mockito-core:2.27.0",
+        "org.ow2.asm:asm:9.5",
         "com.google.testparameterinjector:test-parameter-injector:1.8",
         "junit:junit:4.13.1",
         "org.dbunit:dbunit:2.7.0",

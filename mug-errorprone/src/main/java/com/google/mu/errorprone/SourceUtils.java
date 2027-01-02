@@ -82,7 +82,8 @@ final class SourceUtils {
       if (next < 0) {
         return ImmutableList.of();
       }
-      boolean lastArgOfLine = i == args.size() - 1 || argLines.get(i) < argLines.get(i + 1);
+      boolean lastArgOfLine =
+          i == args.size() - 1 || lineMap.getLineNumber(next) < argLines.get(i + 1);
       int end = next;
       if (isMultiline && lastArgOfLine) {
         int lineEnd = locateLineEnd(state.getSourceCode(), next);
@@ -114,7 +115,7 @@ final class SourceUtils {
 
   private static int locateLineEnd(CharSequence source, int pos) {
     int end = pos;
-    while (end < source.length() && source.charAt(end) != '\n') {
+    while (end < source.length() && source.charAt(end) != '\n' && source.charAt(end) != '\r') {
       end++;
     }
     return end;
