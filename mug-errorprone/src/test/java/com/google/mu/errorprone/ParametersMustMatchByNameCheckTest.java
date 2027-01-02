@@ -10,6 +10,67 @@ public final class ParametersMustMatchByNameCheckTest {
   private final CompilationTestHelper helper =
       CompilationTestHelper.newInstance(ParametersMustMatchByNameCheck.class, getClass());
 
+  @Test public void multilineArg_endsOnSameLineAsOtherArgs() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ParametersMustMatchByName;
+
+            class Test {
+              @ParametersMustMatchByName
+              void resize(int width, int height, int depth) {}
+
+              void test(int width, int height, int depth) {
+                resize(
+                    width +
+                        1, height, depth); // depth
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test public void trailingComment_carriageReturnLineSeparators() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ParametersMustMatchByName;
+
+            class Test {
+              @ParametersMustMatchByName
+              void resize(int width, int height, int depth) {}
+
+              void test(int width, int height, int depth) {
+                resize(
+                    width, // width
+                    height, depth);
+              }
+            }
+            """.replace('\n', '\r'))
+        .doTest();
+  }
+
+  @Test public void multilineArg_endsOnSameLineAsMismatchedArgs() {
+    helper.addSourceLines(
+            "Test.java",
+            """
+            import com.google.mu.annotations.ParametersMustMatchByName;
+
+            class Test {
+              @ParametersMustMatchByName
+              void resize(int width, int height, int depth) {}
+
+              void test(int width, int height, int depth) {
+                resize(
+                    width +
+                        // BUG: Diagnostic contains: must match parameter name `height`
+                        1, depth, height); // height
+              }
+            }
+            """)
+        .doTest();
+  }
+
   @Test public void onMethod_argsInWrongOrder_fails() {
     helper.addSourceLines(
             "Test.java",

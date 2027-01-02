@@ -2,15 +2,73 @@ package com.google.mu.errorprone;
 
 import com.google.errorprone.CompilationTestHelper;
 import com.google.mu.annotations.ImmutableInstance;
+import java.io.File;
+import java.nio.file.Files;
 import java.util.List;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
 
 @RunWith(JUnit4.class)
 public final class ImmutableInstanceCheckTest {
   private final CompilationTestHelper helper =
       CompilationTestHelper.newInstance(ImmutableInstanceCheck.class, getClass());
+
+  @Rule public final TemporaryFolder folder = new TemporaryFolder();
+
+  @Test
+  public void recordPattern_missingAccessorInClassFile() throws Exception {
+    // Simulate a dependency stripped of its accessor but retaining the Record attribute.
+    ClassWriter writer = new ClassWriter(0);
+    writer.visit(
+        Opcodes.V21,
+        Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_RECORD,
+        "Row", null, "java/lang/Record", null);
+    writer.visitRecordComponent("names", "Ljava/util/List;", null).visitEnd();
+    writer.visitEnd();
+    Files.write(folder.newFile("Row.class").toPath(), writer.toByteArray());
+    helper.setArgs(
+            "-classpath", folder.getRoot() + File.pathSeparator + System.getProperty("java.class.path"))
+        .addSourceLines("Test.java", """
+            import com.google.mu.annotations.ImmutableInstance;
+            class Test {
+              void test(Object o) {
+                if (o instanceof Row(var names)) {
+                  // BUG: Diagnostic contains: must be immutable
+                  @ImmutableInstance Object x = names;
+                }
+              }
+            }
+            """)
+        .doTest();
+  }
+
+  @Test
+  public void collectorOverloadWithoutDownstream() {
+    // A different version of Mug on the compilation classpath may add overloads.
+    helper.addSourceLines("MoreCollectors.java", """
+            package com.google.mu.util.stream;
+            import java.util.List;
+            import java.util.stream.Collector;
+            public class MoreCollectors {
+              public static native Collector<String, ?, List<String>> allMin();
+            }
+            """)
+        .addSourceLines("Test.java", """
+            import com.google.mu.annotations.ImmutableInstance;
+            import com.google.mu.util.stream.MoreCollectors;
+            import java.util.stream.Stream;
+            class Test {
+              // BUG: Diagnostic contains: must be immutable
+              @ImmutableInstance Object x = Stream.of("a").collect(MoreCollectors.allMin());
+            }
+            """)
+        .doTest();
+  }
 
   @Test
   public void immutableTypes() {
