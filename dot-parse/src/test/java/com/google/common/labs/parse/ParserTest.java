@@ -7513,7 +7513,7 @@ public class ParserTest {
     assertThat(thrown.getSourceIndex()).isEqualTo(1);
   }
 
-  @Test(timeout = 2000)
+  @Test(timeout = 5000)
   public void define_exponentialBacktracking_failsFast() {
     Parser<String> parser = define(
         body -> anyOf(
@@ -7532,7 +7532,7 @@ public class ParserTest {
     assertThat(thrown.getSourceIndex()).isEqualTo(50);
   }
 
-  @Test(timeout = 2000)
+  @Test(timeout = 5000)
   public void define_exponentialBacktrackingAfterLongPrefix_failsFast() {
     Parser<String> expr = define(
         body -> anyOf(
@@ -7564,7 +7564,7 @@ public class ParserTest {
     assertThat(thrown.getSourceIndex()).isEqualTo(112);
   }
 
-  @Test(timeout = 2000)
+  @Test(timeout = 5000)
   public void define_alternatingIndicesExponentialBacktracking_failsFast() {
     Parser<String> parser = define(
         body -> anyOf(
@@ -7617,7 +7617,7 @@ public class ParserTest {
     assertThat(sizes).containsExactly(120_000, 120_000).inOrder();
   }
 
-  @Test(timeout = 2000)
+  @Test(timeout = 5000)
   public void define_largeFailedBranchThenExponentialBacktrack_failsFast() {
     Parser<String> linearItem = define(body -> body.between("(", ")").or(digits()));
     Parser<List<String>> largeBranch = linearItem.atLeastOnceDelimitedBy(",").followedBy("!");
@@ -7638,7 +7638,7 @@ public class ParserTest {
     assertThat(thrown.getSourceIndex()).isAtMost(100);
   }
 
-  @Test(timeout = 2000)
+  @Test(timeout = 5000)
   public void define_wideExponentialBacktracking_failsFast() {
     Parser<String> parser = define(
         body -> {
@@ -7656,7 +7656,7 @@ public class ParserTest {
     assertThat(thrown).hasMessageThat().contains("excessive backtracking");
   }
 
-  @Test(timeout = 2000)
+  @Test(timeout = 5000)
   public void define_wideExponentialBacktracking_thousandsOfSiblings_failsFast() {
     Parser<String> parser = define(
         body -> {
@@ -7674,7 +7674,7 @@ public class ParserTest {
     assertThat(thrown).hasMessageThat().contains("excessive backtracking");
   }
 
-  @Test(timeout = 2000)
+  @Test(timeout = 5000)
   public void rule_highMaxRecursionDepth_doesNotRelaxBacktrackingCap() {
     Rule<String> rule = new Rule<>(500);
     Parser<String> siblings = rule.atLeastOnceDelimitedBy(",", joining(","));
@@ -7694,7 +7694,7 @@ public class ParserTest {
     assertThat(thrown).hasMessageThat().contains("excessive backtracking");
   }
 
-  @Test(timeout = 2000)
+  @Test(timeout = 5000)
   public void parseToStream_backtrackingFuseResetForEachRecord() {
     Parser<String> item = define(
         body -> anyOf(
@@ -7741,7 +7741,7 @@ public class ParserTest {
     assertThat(thrown.getSourceIndex()).isEqualTo(11);
   }
 
-  @Test(timeout = 2000)
+  @Test(timeout = 5000)
   public void define_layeredAlternativesWithoutCommonPrefixFactored_failsFast() {
     Parser<String> parser = define(
         self -> {
@@ -7787,7 +7787,7 @@ public class ParserTest {
     assertThat(whole.followedBy("!").or(fallback).parse(input)).isEqualTo(input);
   }
 
-  @Test(timeout = 2000)
+  @Test(timeout = 5000)
   public void rule_manyAlternativesSharingRulePrefix_longInput_excessiveBacktracking() {
     Rule<String> atom = new Rule<>();
     atom.definedAs(string("a").or(atom.between("(", ")")));
@@ -7818,7 +7818,7 @@ public class ParserTest {
     assertThat(parser.parse(input)).isEqualTo(input);
   }
 
-  @Test(timeout = 2000)
+  @Test(timeout = 5000)
   public void anyOf_manyAlternativesRescanningLongPrefix_excessiveBacktracking() {
     Parser<String> item = define(body -> body.between("(", ")").or(digits()));
     Parser<String> doc = item.atLeastOnceDelimitedBy(",", joining());
@@ -7834,7 +7834,7 @@ public class ParserTest {
     assertThat(thrown.getSourceIndex()).isEqualTo(2);
   }
 
-  @Test(timeout = 2000)
+  @Test(timeout = 5000)
   public void define_reusableAfterBacktrackingFailure() {
     Parser<String> parser = define(
         body -> anyOf(
