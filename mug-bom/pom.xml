@@ -4,14 +4,14 @@
 
   <groupId>com.google.mug</groupId>
   <artifactId>mug-bom</artifactId>
-  <version>11.5</version>
+  <version>11.6-SNAPSHOT</version>
   <packaging>pom</packaging>
 
   <name>Mug Bill of Materials</name>
   <description>Dependency version alignment for all Mug modules</description>
   <url>http://github.com/google/mug</url>
   <properties>
-    <project.build.outputTimestamp>2027-01-02T00:44:02Z</project.build.outputTimestamp>
+    <project.build.outputTimestamp>2027-01-02T00:54:30Z</project.build.outputTimestamp>
   </properties>
 
   <licenses>
